@@ -3,145 +3,198 @@
 ## Architecture Decisions
 
 ### Authentication
-**Auth Already Implemented**: The app uses Supabase authentication with existing user accounts. No additional auth screens needed for this feature. All grocery list data is user-specific via Row Level Security (RLS).
+**Auth Implemented**: Supabase authentication with existing user accounts. All grocery list data is user-specific via RLS. Include profile screen with:
+- User avatar (generate 3 preset grocery-themed avatars: chef hat, basket, shopping bag)
+- Display name field
+- Theme toggle (Light/Dark/System)
+- Notification preferences
+
+**Account Management**:
+- Log out with confirmation alert
+- Delete account under Settings > Account > Delete (double confirmation)
 
 ### Navigation
-**Tab Navigation (Recommended)**:
-- Add "Grocery" tab to existing bottom tab bar
-- Position: Between existing tabs (likely 3rd or 4th position)
-- Tab icon: Shopping basket/cart icon from Feather icons
-- Tab label: "Grocery"
+**Tab Navigation**: 4 tabs total with floating action button for core "Add Item" action
+- **Home** (list icon): Grocery List screen
+- **Stats** (bar-chart icon): Statistics Dashboard
+- **Profile** (user icon): User settings & preferences
+- Floating Action Button: "+" for quick add (centered over tab bar)
 
-**Alternative (If Dashboard Exists)**:
-- Add card/button on dashboard screen linking to Grocery List
-- Use stack navigation to push grocery list screen
+**Tab Bar Specifications**:
+- Background: Frosted glass effect (blur radius: 20, opacity: 0.8)
+- Height: 80px (includes safe area)
+- Active tab: Primary color with glow effect
+- Inactive tab: Secondary text color
 
 ---
 
 ## Screen Specifications
 
-### 1. Grocery List Screen (Main)
-**Purpose**: Display all grocery items; primary CRUD interface
+### 1. Grocery List Screen (Home)
+**Purpose**: Primary CRUD interface for grocery items with category organization
 
 **Layout**:
-- **Header**: 
-  - Transparent background
-  - Title: "Grocery List"
-  - Right button: "+" icon (Add Item)
-  - Optional search bar below title for filtering items
+- **Header**:
+  - Transparent background with subtle gradient overlay
+  - Title: "My Grocery List" (large title, 28px)
+  - Right button: Filter icon (opens filter sheet)
+  - Search bar below header with frosted glass background
 - **Main Content**:
-  - FlatList (scrollable)
-  - Group items by category with section headers
-  - Show unpurchased items first, purchased items below with visual distinction
-  - Empty state: Friendly illustration + "Add your first grocery item" message
-- **Safe Area Insets**: 
+  - SectionList (scrollable) grouped by category
+  - Unpurchased items first, then purchased items with visual separation
+  - Each section has collapsible header
+  - Empty state: Minimalist basket illustration + "Start your list" message
+- **Floating Elements**:
+  - Quick category filters (horizontal scroll chips below search)
+  - Floating Action Button (bottom-right, 60px circle)
+- **Safe Area Insets**:
   - Top: `headerHeight + Spacing.xl`
   - Bottom: `tabBarHeight + Spacing.xl`
 
 **Components**:
-- **Grocery Item Card**:
-  - Left: Checkbox (unchecked = hollow circle, checked = filled with checkmark)
-  - Center: Item name (bold), quantity + category (secondary text below)
-  - Right: Chevron icon indicating tappable
-  - Swipe-to-delete: Red background with trash icon revealed on left swipe
-  - Purchased state: Strikethrough text, reduced opacity (0.5), checkbox filled
-- **Section Headers**: Category labels (Produce, Dairy, Meat, etc.) with subtle divider
-- **Floating Action Button** (if no header "+" button): Bottom-right corner with shadow
+- **Item Card**:
+  - Frosted glass background (light blur)
+  - Left: Animated checkbox (circle → check with spring animation)
+  - Center: Item name (16px, medium), quantity + category pill below (14px)
+  - Right: Chevron-right icon (tappable for edit)
+  - Swipe actions: Left swipe = Delete (red), Right swipe = Quick edit quantity
+  - Purchased state: 50% opacity, strikethrough, moves to bottom section
+- **Section Header**:
+  - Category name with item count badge
+  - Collapse/expand chevron icon
+  - Subtle gradient background matching category color
 
-### 2. Add/Edit Item Modal
-**Purpose**: Create or update grocery item details
+### 2. Statistics Dashboard
+**Purpose**: Visual insights into shopping habits and spending patterns
 
 **Layout**:
-- **Modal Presentation**: Sheet modal (slides up from bottom, half-screen height)
 - **Header**:
-  - Title: "Add Item" or "Edit Item"
-  - Left: "Cancel" text button
-  - Right: "Save" text button (primary color, bold)
-- **Form Fields** (scrollable):
-  1. Item Name (text input, placeholder: "e.g., Apples")
-  2. Quantity (number input, stepper buttons +/-, default: 1)
-  3. Category (picker/dropdown: Produce, Dairy, Meat, Bakery, Pantry, Frozen, Beverages, Other)
+  - Transparent background
+  - Title: "Shopping Stats"
+  - Time period selector (Week/Month/Year) as segmented control
+- **Main Content**:
+  - ScrollView with card-based layout
+  - Cards have frosted glass backgrounds with subtle shadows
+- **Safe Area Insets**:
+  - Top: `headerHeight + Spacing.xl`
+  - Bottom: `tabBarHeight + Spacing.xl`
+
+**Stat Cards**:
+1. **Summary Card**: Total items, completed trips, most frequent category (large card, top)
+2. **Category Breakdown**: Horizontal bar chart showing item distribution
+3. **Recent Activity**: Timeline of last 5 shopping trips
+4. **Top Items**: Most frequently purchased items (list)
+
+### 3. Add/Edit Item Modal
+**Purpose**: Create or update grocery item with enhanced form
+
+**Layout**:
+- **Presentation**: Bottom sheet modal (60% screen height, frosted background)
+- **Header**:
+  - Drag indicator at top
+  - Title: "Add Item" / "Edit Item" (20px, semibold)
+  - Close button (X icon, top-right)
+- **Form** (scrollable):
+  - Item name (text input with floating label)
+  - Quantity stepper (- / number / + buttons with haptic feedback)
+  - Category picker (grid of category cards with icons)
+  - Notes field (optional, multi-line)
+  - Save button (full-width, bottom of form, primary color)
 - **Safe Area Insets**:
   - Top: `Spacing.xl`
   - Bottom: `insets.bottom + Spacing.xl`
 
 **Interaction**:
-- Auto-focus on Item Name field when modal opens
-- "Save" button disabled until name is filled
-- Tapping outside modal dismisses (with unsaved changes alert if edited)
+- Auto-focus on name field with keyboard
+- Save button disabled until name filled (reduced opacity)
+- Swipe down to dismiss with confirmation if edited
 
-### 3. Loading & Error States
-- **Loading**: Skeleton loaders for list items (3-4 placeholder cards with shimmer effect)
-- **Error**: Alert banner at top of screen with retry button
-- **Optimistic Updates**: Immediately update UI when marking purchased/unpurchased, show subtle spinner if sync pending
+### 4. Filter Sheet
+**Purpose**: Quick filtering and sorting options
+
+**Layout**:
+- Bottom sheet (40% height)
+- Checkboxes for category filters
+- Sort options: Alphabetical, Category, Date Added
+- Clear filters button
+- Apply button (primary color)
 
 ---
 
 ## Design System
 
 ### Color Palette
-- **Primary**: Fresh green (#10B981) - for checkboxes, CTAs, category tags
-- **Background**: Light neutral (#F9FAFB) for screen, white (#FFFFFF) for cards
-- **Text**: 
-  - Primary: #1F2937
-  - Secondary: #6B7280 (quantity, category)
-  - Strikethrough (purchased): #9CA3AF
-- **Accents**:
-  - Delete Red: #EF4444
-  - Category Tag: Soft pastels per category (e.g., Produce = light green, Dairy = light blue)
-- **Borders**: #E5E7EB (subtle card separation)
+**Light Mode**:
+- Primary: Fresh green (#10B981) with subtle glow
+- Secondary: Sage (#8B9A8B)
+- Background: Soft cream (#F8F7F4)
+- Surface: White with 60% opacity (glass effect)
+- Text Primary: Deep charcoal (#1F2937)
+- Text Secondary: Medium gray (#6B7280)
+- Accent Earth Tones: Terracotta (#D4A574), Clay (#C9ADA7), Moss (#7D8F69)
+
+**Dark Mode**:
+- Primary: Bright green (#34D399)
+- Secondary: Muted sage (#A5B4A5)
+- Background: Deep navy (#0F172A)
+- Surface: Dark glass (#1E293B with 40% opacity)
+- Text Primary: Off-white (#F1F5F9)
+- Text Secondary: Light gray (#94A3B8)
+- Accent Earth Tones: Warm terracotta (#E8B88B), Light clay (#D9C5C0), Soft moss (#9FB88F)
 
 ### Typography
-- **Item Name**: 16px, medium weight
-- **Quantity/Category**: 14px, regular weight
-- **Section Headers**: 12px, uppercase, bold, letter-spacing +0.5px
-- **Modal Title**: 18px, semibold
+- **Titles**: SF Pro Display, 28px, bold
+- **Headings**: SF Pro Text, 20px, semibold
+- **Body**: SF Pro Text, 16px, medium
+- **Caption**: SF Pro Text, 14px, regular
+- **Labels**: SF Pro Text, 12px, uppercase, letter-spacing +0.5px
 
-### Visual Design
-- **Icons**: Feather icons from @expo/vector-icons
-  - Checkbox: circle → check-circle
-  - Add: plus
-  - Delete: trash-2
-  - Edit: edit-2
-- **Cards**:
-  - Background: White
-  - Border radius: 12px
-  - Border: 1px solid #E5E7EB
-  - Padding: 16px
-  - Margin between cards: 8px
-- **Floating Action Button** (if used):
-  - Size: 56px circle
-  - Background: Primary color
-  - Icon: plus (white)
-  - Shadow: `shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.10, shadowRadius: 2`
+### Visual Design - Liquid Glass Aesthetic
+**Glass Morphism**:
+- Cards: Background blur (20px), border 1px white/10% opacity, subtle inner glow
+- Tab bar: Blur (30px), 80% opacity
+- Modals: Blur (25px), gradient overlay
+
+**Depth & Shadows**:
+- Elevated cards: `shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.08, shadowRadius: 8`
+- Floating Action Button: `shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.10, shadowRadius: 2`
+- No shadows on glass surfaces (use borders instead)
+
+**Icons**: Feather icons (check-circle, plus, trash-2, edit-2, filter, bar-chart-2, user, shopping-bag)
+
+**Category Icons & Colors**:
+- Produce: leaf icon, light green (#D1FAE5 / dark: #065F46)
+- Dairy: droplet icon, light blue (#DBEAFE / dark: #1E3A8A)
+- Meat: package icon, light red (#FEE2E2 / dark: #7F1D1D)
+- Bakery: coffee icon, light orange (#FED7AA / dark: #7C2D12)
+- Pantry: archive icon, light yellow (#FEF3C7 / dark: #713F12)
+- Frozen: thermometer icon, light cyan (#CFFAFE / dark: #164E63)
+- Beverages: cup icon, light purple (#E9D5FF / dark: #581C87)
+- Other: grid icon, light gray (#F3F4F6 / dark: #374151)
 
 ### Interaction Design
-- **Checkbox Toggle**: Haptic feedback on toggle, smooth scale animation (0.9 → 1.0)
-- **Swipe-to-Delete**: 
-  - Swipe threshold: 25% of card width
-  - Red background appears progressively
-  - Confirmation alert before actual deletion: "Delete [item name]?"
-- **Purchased State Transition**: Smooth opacity fade (1.0 → 0.5), strikethrough animation
-- **Pull-to-Refresh**: Standard iOS/Android refresh control
-- **Press States**: 
-  - Cards: Slight scale down (0.98) + opacity (0.8) when pressed
-  - Buttons: Opacity 0.7 when pressed
+**Animations**:
+- Checkbox toggle: Spring animation (duration: 300ms, damping: 0.7) + haptic medium impact
+- Card press: Scale to 0.97, duration 150ms
+- List item add: Slide in from top with fade (duration: 400ms)
+- Delete: Swipe with rubber band, then fade out (duration: 300ms)
+- Category collapse: Smooth height transition (duration: 250ms)
 
-### Category Visual Tags
-Each category gets a small colored pill next to quantity:
-- **Produce**: Light green (#D1FAE5)
-- **Dairy**: Light blue (#DBEAFE)
-- **Meat**: Light red (#FEE2E2)
-- **Bakery**: Light orange (#FED7AA)
-- **Pantry**: Light yellow (#FEF3C7)
-- **Frozen**: Light cyan (#CFFAFE)
-- **Beverages**: Light purple (#E9D5FF)
-- **Other**: Light gray (#F3F4F6)
+**Touch Feedback**:
+- All touchables: 44x44pt minimum
+- Cards: Opacity 0.9 when pressed
+- Buttons: Subtle scale (0.95) + opacity (0.8)
+- FAB: Scale pulse on press (1.0 → 0.92 → 1.0)
 
----
+**Micro-interactions**:
+- Pull-to-refresh: Custom spinner with shopping bag icon rotation
+- Loading states: Skeleton screens with shimmer gradient
+- Success feedback: Checkmark animation + haptic notification success
+- Error states: Shake animation + haptic notification error
 
-## Accessibility
-- **VoiceOver/TalkBack**: Label checkboxes as "Mark [item] as purchased" / "Unmark [item]"
-- **Touch Targets**: Minimum 44x44pt for checkboxes and swipe area
-- **Color Contrast**: Text passes WCAG AA (4.5:1 minimum)
-- **Keyboard Navigation** (if applicable): Tab through form fields in modal
+### Accessibility
+- VoiceOver labels: "Mark [item] as purchased", "Edit [item]", "Delete [item]"
+- Color contrast: WCAG AAA compliant (7:1 for text)
+- Dynamic type support: Scale fonts with system settings
+- Reduce motion: Disable spring animations, use fade/opacity only
+- Dark mode: Automatic based on system with manual override
