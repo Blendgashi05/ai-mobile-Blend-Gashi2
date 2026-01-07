@@ -5,8 +5,12 @@ import Constants from "expo-constants";
 function getSupabaseConfig() {
   const extra = Constants.expoConfig?.extra || {};
   
-  const url = extra.supabaseUrl || "";
-  const key = extra.supabaseAnonKey || "";
+  const url = extra.supabaseUrl || 
+    (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_SUPABASE_URL) || 
+    "";
+  const key = extra.supabaseAnonKey || 
+    (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_SUPABASE_ANON_KEY) || 
+    "";
   
   return { url, key };
 }
