@@ -25,6 +25,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useGroceryItems } from "@/hooks/useGroceryItems";
+import { useNotifications } from "@/hooks/useNotifications";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
 interface MenuItemProps {
@@ -104,8 +105,7 @@ export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const { items } = useGroceryItems();
   const { profile, avatarUrl, uploading, uploadAvatar, removeAvatar } = useProfile();
-
-  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const { isGranted: notificationsEnabled, requestPermission: requestNotificationPermission } = useNotifications();
 
   const totalItems = items.length;
   const purchasedItems = items.filter((i) => i.purchased).length;
@@ -298,12 +298,13 @@ export default function ProfileScreen() {
     ]);
   };
 
-  const handleNotificationToggle = (value: boolean) => {
-    setNotificationsEnabled(value);
+  const handleNotificationToggle = async (value: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (value) {
-      Alert.alert("Coming Soon", "Push notifications will be available in a future update.");
-      setNotificationsEnabled(false);
+      const granted = await requestNotificationPermission();
+      if (granted) {
+        Alert.alert("Notifications Enabled", "You'll receive notifications when items are marked as purchased.");
+      }
     }
   };
 
