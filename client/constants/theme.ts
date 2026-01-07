@@ -63,7 +63,7 @@ export const CategoryColors = {
 };
 
 export const CategoryIcons: Record<string, string> = {
-  Produce: "leaf",
+  Produce: "sun",
   Dairy: "droplet",
   Meat: "package",
   Bakery: "coffee",

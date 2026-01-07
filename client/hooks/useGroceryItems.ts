@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import React, {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useState,
+  ReactNode,
+} from "react";
 import {
   supabase,
   isSupabaseConfigured,
@@ -8,7 +15,21 @@ import {
 } from "@/lib/supabase";
 import { useAuth } from "@/hooks/useAuth";
 
-export function useGroceryItems() {
+interface GroceryItemsContextType {
+  items: GroceryItem[];
+  loading: boolean;
+  error: string | null;
+  refreshing: boolean;
+  refresh: () => Promise<void>;
+  createItem: (item: CreateGroceryItem) => Promise<GroceryItem>;
+  updateItem: (id: string, updates: UpdateGroceryItem) => Promise<GroceryItem>;
+  togglePurchased: (id: string) => Promise<void>;
+  deleteItem: (id: string) => Promise<void>;
+}
+
+const GroceryItemsContext = createContext<GroceryItemsContextType | null>(null);
+
+export function GroceryItemsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const [items, setItems] = useState<GroceryItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -160,15 +181,31 @@ export function useGroceryItems() {
     [items]
   );
 
-  return {
-    items,
-    loading,
-    error,
-    refreshing,
-    refresh,
-    createItem,
-    updateItem,
-    togglePurchased,
-    deleteItem,
-  };
+  return React.createElement(
+    GroceryItemsContext.Provider,
+    {
+      value: {
+        items,
+        loading,
+        error,
+        refreshing,
+        refresh,
+        createItem,
+        updateItem,
+        togglePurchased,
+        deleteItem,
+      },
+    },
+    children
+  );
+}
+
+export function useGroceryItems() {
+  const context = useContext(GroceryItemsContext);
+  if (!context) {
+    throw new Error(
+      "useGroceryItems must be used within a GroceryItemsProvider"
+    );
+  }
+  return context;
 }

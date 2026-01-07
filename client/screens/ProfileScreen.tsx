@@ -100,7 +100,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
-  const { theme, isDark } = useTheme();
+  const { theme, isDark, toggleDarkMode } = useTheme();
   const { user, signOut } = useAuth();
   const { items } = useGroceryItems();
   const { profile, avatarUrl, uploading, uploadAvatar, removeAvatar } = useProfile();
@@ -441,8 +441,19 @@ export default function ProfileScreen() {
             icon={isDark ? "moon" : "sun"}
             iconColor="#F59E0B"
             iconBg="#FEF3C7"
-            title="Appearance"
-            subtitle={isDark ? "Dark mode" : "Light mode"}
+            title="Dark Mode"
+            subtitle={isDark ? "On" : "Off"}
+            rightElement={
+              <Switch
+                value={isDark}
+                onValueChange={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  toggleDarkMode?.();
+                }}
+                trackColor={{ false: theme.backgroundSecondary, true: theme.primary }}
+                thumbColor="#FFFFFF"
+              />
+            }
           />
         </Card>
       </Animated.View>

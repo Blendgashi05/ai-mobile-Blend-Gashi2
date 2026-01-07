@@ -14,6 +14,8 @@ import AuthScreen from "@/screens/AuthScreen";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
+import { ColorSchemeProvider } from "@/providers/ColorSchemeProvider";
+import { GroceryItemsProvider } from "@/hooks/useGroceryItems";
 
 function AppContent() {
   const { isAuthenticated, loading, isConfigured } = useAuth();
@@ -42,18 +44,22 @@ function AppContent() {
 
 export default function App() {
   return (
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        <SafeAreaProvider>
-          <GestureHandlerRootView style={styles.root}>
-            <KeyboardProvider>
-              <AppContent />
-              <StatusBar style="auto" />
-            </KeyboardProvider>
-          </GestureHandlerRootView>
-        </SafeAreaProvider>
-      </QueryClientProvider>
-    </ErrorBoundary>
+    <ColorSchemeProvider>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          <SafeAreaProvider>
+            <GestureHandlerRootView style={styles.root}>
+              <KeyboardProvider>
+                <GroceryItemsProvider>
+                  <AppContent />
+                  <StatusBar style="auto" />
+                </GroceryItemsProvider>
+              </KeyboardProvider>
+            </GestureHandlerRootView>
+          </SafeAreaProvider>
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </ColorSchemeProvider>
   );
 }
 
