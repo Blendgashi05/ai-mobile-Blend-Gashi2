@@ -2,14 +2,16 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import Constants from "expo-constants";
 
-const supabaseUrl =
-  Constants.expoConfig?.extra?.supabaseUrl ||
-  process.env.EXPO_PUBLIC_SUPABASE_URL ||
-  "";
-const supabaseAnonKey =
-  Constants.expoConfig?.extra?.supabaseAnonKey ||
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ||
-  "";
+function getSupabaseConfig() {
+  const extra = Constants.expoConfig?.extra || {};
+  
+  const url = extra.supabaseUrl || "";
+  const key = extra.supabaseAnonKey || "";
+  
+  return { url, key };
+}
+
+const { url: supabaseUrl, key: supabaseAnonKey } = getSupabaseConfig();
 
 export const isSupabaseConfigured = !!(supabaseUrl && supabaseAnonKey);
 
