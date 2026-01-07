@@ -85,24 +85,10 @@ Preferred communication style: Simple, everyday language.
 - **Location Service**: expo-location for getting current position
 - **Data Storage**: store_name, latitude, longitude saved to Supabase with each grocery item
 
-#### Photo/Receipt Attachments
-- **Component**: `client/components/ImageAttachment.tsx` for image capture and selection
-- **Image Picker**: expo-image-picker for camera and photo library access
-- **Storage**: Supabase Storage in 'grocery-images' bucket (public)
-- **Display**: Thumbnails shown on grocery list items with image badges
-- **Platform**: Works on iOS/Android via Expo Go; web shows helpful fallback message
-- **Upload Functions**: `uploadGroceryImage` and `deleteGroceryImage` in `client/lib/supabase.ts`
-
 #### Database Migration Required
-To enable all features, run these SQL commands in Supabase SQL Editor:
+To enable location features, run these SQL commands in Supabase SQL Editor:
 ```sql
 ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS store_name TEXT;
 ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
 ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
-ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS image_url TEXT;
 ```
-
-#### Supabase Storage Setup
-Create these storage buckets in Supabase Dashboard > Storage:
-1. **profile-images** (private) - for user avatars
-2. **grocery-images** (public) - for item photos/receipts

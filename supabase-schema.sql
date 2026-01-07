@@ -16,16 +16,14 @@ CREATE TABLE IF NOT EXISTS grocery_items (
     store_name TEXT,
     latitude DOUBLE PRECISION,
     longitude DOUBLE PRECISION,
-    image_url TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Migration: Add location and image columns if they don't exist (run separately if table already exists)
+-- Migration: Add location columns if they don't exist (run separately if table already exists)
 -- ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS store_name TEXT;
 -- ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
 -- ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
--- ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS image_url TEXT;
 
 -- Create index for faster queries by user
 CREATE INDEX IF NOT EXISTS idx_grocery_items_user_id ON grocery_items(user_id);
@@ -134,26 +132,16 @@ CREATE TRIGGER update_profiles_updated_at
     EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================
--- PART 4: STORAGE BUCKETS FOR IMAGES
+-- PART 4: STORAGE BUCKET FOR PROFILE IMAGES
 -- Run these statements one at a time if you get errors
 -- ============================================
 
 -- Create storage bucket for profile images (run in Supabase Dashboard > Storage if this fails)
 -- INSERT INTO storage.buckets (id, name, public) VALUES ('profile-images', 'profile-images', false);
 
--- Create storage bucket for grocery item images (PUBLIC bucket for easy access)
--- INSERT INTO storage.buckets (id, name, public) VALUES ('grocery-images', 'grocery-images', true);
-
--- Or use the Supabase Dashboard to create these buckets:
--- 
--- BUCKET 1: profile-images
+-- Or use the Supabase Dashboard to create a bucket named 'profile-images' with the following settings:
 -- - Public bucket: OFF (private)
 -- - File size limit: 5MB
--- - Allowed MIME types: image/jpeg, image/png, image/webp, image/gif
---
--- BUCKET 2: grocery-images
--- - Public bucket: ON (public) - so images can be displayed without auth
--- - File size limit: 10MB
 -- - Allowed MIME types: image/jpeg, image/png, image/webp, image/gif
 
 -- ============================================
@@ -202,56 +190,16 @@ CREATE POLICY "Users can view own profile images"
     );
 
 -- ============================================
--- PART 6: STORAGE POLICIES FOR GROCERY IMAGES
--- ============================================
-
--- Policy: Users can upload their own grocery images
-DROP POLICY IF EXISTS "Users can upload own grocery images" ON storage.objects;
-CREATE POLICY "Users can upload own grocery images"
-    ON storage.objects
-    FOR INSERT
-    WITH CHECK (
-        bucket_id = 'grocery-images' 
-        AND auth.uid()::text = (storage.foldername(name))[1]
-    );
-
--- Policy: Users can delete their own grocery images
-DROP POLICY IF EXISTS "Users can delete own grocery images" ON storage.objects;
-CREATE POLICY "Users can delete own grocery images"
-    ON storage.objects
-    FOR DELETE
-    USING (
-        bucket_id = 'grocery-images' 
-        AND auth.uid()::text = (storage.foldername(name))[1]
-    );
-
--- Policy: Anyone can view grocery images (public bucket)
-DROP POLICY IF EXISTS "Anyone can view grocery images" ON storage.objects;
-CREATE POLICY "Anyone can view grocery images"
-    ON storage.objects
-    FOR SELECT
-    USING (bucket_id = 'grocery-images');
-
--- ============================================
 -- SETUP INSTRUCTIONS:
 -- ============================================
 -- 1. Go to your Supabase Dashboard
 -- 2. Navigate to SQL Editor
 -- 3. Create a new query and paste this entire file
 -- 4. Run the query (it will skip existing tables/policies)
--- 5. Go to Storage and create these buckets:
---    
---    BUCKET 1: profile-images (for user avatars)
+-- 5. Go to Storage and create a bucket named 'profile-images':
 --    - Click "New bucket"
 --    - Name: profile-images
---    - Public bucket: OFF (private)
+--    - Public bucket: OFF
 --    - Click "Create bucket"
---    
---    BUCKET 2: grocery-images (for item photos/receipts)
---    - Click "New bucket"
---    - Name: grocery-images
---    - Public bucket: ON (public)
---    - Click "Create bucket"
---    
 -- 6. The storage policies above will apply automatically
 -- ============================================
