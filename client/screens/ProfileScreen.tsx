@@ -7,6 +7,7 @@ import {
   Switch,
   ActivityIndicator,
   Platform,
+  Linking,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -124,12 +125,31 @@ export default function ProfileScreen() {
       {
         text: "Take Photo",
         onPress: async () => {
-          const { status } = await ImagePicker.requestCameraPermissionsAsync();
-          if (status !== "granted") {
-            Alert.alert(
-              "Permission Required",
-              "Camera permission is needed to take a photo."
-            );
+          const permission = await ImagePicker.requestCameraPermissionsAsync();
+          if (!permission.granted) {
+            if (!permission.canAskAgain && Platform.OS !== "web") {
+              Alert.alert(
+                "Permission Required",
+                "Camera access was denied. Please enable it in Settings.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Open Settings",
+                    onPress: async () => {
+                      try {
+                        await Linking.openSettings();
+                      } catch {
+                      }
+                    },
+                  },
+                ]
+              );
+            } else {
+              Alert.alert(
+                "Permission Required",
+                "Camera permission is needed to take a photo."
+              );
+            }
             return;
           }
 
@@ -153,12 +173,31 @@ export default function ProfileScreen() {
       {
         text: "Choose from Library",
         onPress: async () => {
-          const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-          if (status !== "granted") {
-            Alert.alert(
-              "Permission Required",
-              "Photo library permission is needed to select a photo."
-            );
+          const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (!permission.granted) {
+            if (!permission.canAskAgain && Platform.OS !== "web") {
+              Alert.alert(
+                "Permission Required",
+                "Photo library access was denied. Please enable it in Settings.",
+                [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Open Settings",
+                    onPress: async () => {
+                      try {
+                        await Linking.openSettings();
+                      } catch {
+                      }
+                    },
+                  },
+                ]
+              );
+            } else {
+              Alert.alert(
+                "Permission Required",
+                "Photo library permission is needed to select a photo."
+              );
+            }
             return;
           }
 
