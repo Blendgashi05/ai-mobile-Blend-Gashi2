@@ -1,12 +1,13 @@
 import React from "react";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import MainTabNavigator from "@/navigation/MainTabNavigator";
-import ModalScreen from "@/screens/ModalScreen";
+import GroceryItemModalScreen from "@/screens/GroceryItemModalScreen";
 import { useScreenOptions } from "@/hooks/useScreenOptions";
+import { GroceryItem } from "@/lib/supabase";
 
 export type RootStackParamList = {
   Main: undefined;
-  Modal: undefined;
+  GroceryItemModal: { item?: GroceryItem };
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -22,11 +23,11 @@ export default function RootStackNavigator() {
         options={{ headerShown: false }}
       />
       <Stack.Screen
-        name="Modal"
-        component={ModalScreen}
+        name="GroceryItemModal"
+        component={GroceryItemModalScreen}
         options={{
           presentation: "modal",
-          headerTitle: "Modal",
+          headerShown: false,
         }}
       />
     </Stack.Navigator>

@@ -1,0 +1,170 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  supabase,
+  GroceryItem,
+  CreateGroceryItem,
+  UpdateGroceryItem,
+} from "@/lib/supabase";
+import { useAuth } from "@/hooks/useAuth";
+
+export function useGroceryItems() {
+  const { user } = useAuth();
+  const [items, setItems] = useState<GroceryItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const fetchItems = useCallback(async () => {
+    if (!user) {
+      setItems([]);
+      setLoading(false);
+      return;
+    }
+
+    try {
+      setError(null);
+      const { data, error: fetchError } = await supabase
+        .from("grocery_items")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("purchased", { ascending: true })
+        .order("created_at", { ascending: false });
+
+      if (fetchError) throw fetchError;
+      setItems(data || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to fetch items");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    fetchItems();
+  }, [fetchItems]);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    await fetchItems();
+  }, [fetchItems]);
+
+  const createItem = useCallback(
+    async (item: CreateGroceryItem) => {
+      if (!user) throw new Error("Not authenticated");
+
+      const newItem: Partial<GroceryItem> = {
+        ...item,
+        user_id: user.id,
+        purchased: false,
+      };
+
+      const optimisticItem: GroceryItem = {
+        id: `temp-${Date.now()}`,
+        user_id: user.id,
+        name: item.name,
+        quantity: item.quantity,
+        category: item.category,
+        purchased: false,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      setItems((prev) => [optimisticItem, ...prev]);
+
+      try {
+        const { data, error } = await supabase
+          .from("grocery_items")
+          .insert(newItem)
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        setItems((prev) =>
+          prev.map((i) => (i.id === optimisticItem.id ? data : i))
+        );
+        return data;
+      } catch (err) {
+        setItems((prev) => prev.filter((i) => i.id !== optimisticItem.id));
+        throw err;
+      }
+    },
+    [user]
+  );
+
+  const updateItem = useCallback(
+    async (id: string, updates: UpdateGroceryItem) => {
+      const originalItems = [...items];
+
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, ...updates, updated_at: new Date().toISOString() }
+            : item
+        )
+      );
+
+      try {
+        const { data, error } = await supabase
+          .from("grocery_items")
+          .update({ ...updates, updated_at: new Date().toISOString() })
+          .eq("id", id)
+          .select()
+          .single();
+
+        if (error) throw error;
+
+        setItems((prev) => prev.map((item) => (item.id === id ? data : item)));
+        return data;
+      } catch (err) {
+        setItems(originalItems);
+        throw err;
+      }
+    },
+    [items]
+  );
+
+  const togglePurchased = useCallback(
+    async (id: string) => {
+      const item = items.find((i) => i.id === id);
+      if (!item) return;
+
+      await updateItem(id, { purchased: !item.purchased });
+    },
+    [items, updateItem]
+  );
+
+  const deleteItem = useCallback(
+    async (id: string) => {
+      const originalItems = [...items];
+
+      setItems((prev) => prev.filter((item) => item.id !== id));
+
+      try {
+        const { error } = await supabase
+          .from("grocery_items")
+          .delete()
+          .eq("id", id);
+
+        if (error) throw error;
+      } catch (err) {
+        setItems(originalItems);
+        throw err;
+      }
+    },
+    [items]
+  );
+
+  return {
+    items,
+    loading,
+    error,
+    refreshing,
+    refresh,
+    createItem,
+    updateItem,
+    togglePurchased,
+    deleteItem,
+  };
+}
