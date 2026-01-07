@@ -13,9 +13,17 @@ CREATE TABLE IF NOT EXISTS grocery_items (
     quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity > 0),
     category TEXT NOT NULL DEFAULT 'Other' CHECK (category IN ('Produce', 'Dairy', 'Meat', 'Bakery', 'Pantry', 'Frozen', 'Beverages', 'Other')),
     purchased BOOLEAN NOT NULL DEFAULT FALSE,
+    store_name TEXT,
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Migration: Add location columns if they don't exist (run separately if table already exists)
+-- ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS store_name TEXT;
+-- ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+-- ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
 
 -- Create index for faster queries by user
 CREATE INDEX IF NOT EXISTS idx_grocery_items_user_id ON grocery_items(user_id);

@@ -51,6 +51,9 @@ export interface GroceryItem {
   quantity: number;
   category: GroceryCategory;
   purchased: boolean;
+  store_name: string | null;
+  latitude: number | null;
+  longitude: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -59,6 +62,9 @@ export interface CreateGroceryItem {
   name: string;
   quantity: number;
   category: GroceryCategory;
+  store_name?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export interface UpdateGroceryItem {
@@ -66,6 +72,9 @@ export interface UpdateGroceryItem {
   quantity?: number;
   category?: GroceryCategory;
   purchased?: boolean;
+  store_name?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
 export const GROCERY_CATEGORIES: GroceryCategory[] = [
