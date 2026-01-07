@@ -112,26 +112,30 @@ export async function uploadProfileImage(
   }
 
   try {
-    const response = await fetch(uri);
-    const blob = await response.blob();
-
-    const fileExt = uri.split(".").pop()?.toLowerCase() || "jpg";
+    const fileExt = uri.split(".").pop()?.toLowerCase()?.split("?")[0] || "jpg";
     const fileName = `${Date.now()}.${fileExt}`;
     const filePath = `${userId}/${fileName}`;
+    const contentType = `image/${fileExt === "jpg" ? "jpeg" : fileExt}`;
 
-    const contentType = blob.type || `image/${fileExt}`;
+    const response = await fetch(uri);
+    const arrayBuffer = await response.arrayBuffer();
+    const uint8Array = new Uint8Array(arrayBuffer);
 
     const { error } = await supabase.storage
       .from("profile-images")
-      .upload(filePath, blob, {
+      .upload(filePath, uint8Array, {
         contentType,
         upsert: true,
       });
 
-    if (error) throw error;
+    if (error) {
+      console.error("Supabase storage error:", error);
+      throw error;
+    }
 
     return { path: filePath, error: null };
   } catch (err) {
+    console.error("Upload profile image error:", err);
     return {
       path: "",
       error: err instanceof Error ? err : new Error("Upload failed"),
