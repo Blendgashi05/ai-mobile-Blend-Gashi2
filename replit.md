@@ -1,0 +1,66 @@
+# Replit.md
+
+## Overview
+
+This is a React Native/Expo mobile application with a Node.js Express backend. The app is a grocery shopping list manager that allows authenticated users to create, manage, and track grocery items. The project uses a monorepo structure with shared code between client and server, featuring Supabase for authentication and data storage, with Drizzle ORM for database schema management.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React Native with Expo SDK 54, targeting iOS, Android, and web platforms
+- **Navigation**: React Navigation v7 with a nested navigator pattern:
+  - Root Stack Navigator (handles modals like GroceryItemModal)
+  - Main Tab Navigator (bottom tabs: Home, Grocery, Profile)
+  - Individual Stack Navigators per tab for screen hierarchy
+- **State Management**: TanStack React Query for server state, React hooks for local state
+- **Styling**: StyleSheet-based with a centralized theme system (`client/constants/theme.ts`) supporting light/dark modes
+- **Animations**: React Native Reanimated for smooth UI animations
+- **Path Aliases**: `@/` maps to `client/`, `@shared/` maps to `shared/`
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript
+- **Server Entry**: `server/index.ts` with CORS handling for Replit domains
+- **API Pattern**: RESTful routes prefixed with `/api` (registered in `server/routes.ts`)
+- **Storage Layer**: Abstracted storage interface (`server/storage.ts`) with in-memory implementation (can be extended to use database)
+
+### Data Storage
+- **Primary Database**: PostgreSQL via Supabase
+- **ORM**: Drizzle ORM with schema defined in `shared/schema.ts`
+- **Authentication**: Supabase Auth with email/password, session persistence via AsyncStorage
+- **Row Level Security**: Grocery items are user-specific, enforced at database level
+
+### Key Design Patterns
+- **Shared Schema**: Database types and schemas in `shared/` directory are used by both client and server
+- **Custom Hooks**: Business logic encapsulated in hooks (`useAuth`, `useGroceryItems`, `useTheme`)
+- **Component Architecture**: Themed components (`ThemedText`, `ThemedView`, `Card`, `Button`) for consistent styling
+- **Error Handling**: ErrorBoundary component with fallback UI and dev-mode debugging
+
+## External Dependencies
+
+### Supabase Integration
+- **Purpose**: Authentication and database storage for grocery items
+- **Configuration**: Environment variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` loaded via `app.config.js`
+- **Client Setup**: `client/lib/supabase.ts` creates the Supabase client with AsyncStorage for session persistence
+- **Tables Used**: `grocery_items` with columns for id, user_id, name, quantity, category, purchased status, timestamps
+
+### Database
+- **Type**: PostgreSQL (connection via `DATABASE_URL` environment variable)
+- **Migrations**: Managed by Drizzle Kit, output to `migrations/` directory
+- **Schema Location**: `shared/schema.ts`
+
+### Required Environment Variables
+- `DATABASE_URL`: PostgreSQL connection string
+- `SUPABASE_URL`: Supabase project URL
+- `SUPABASE_ANON_KEY`: Supabase anonymous/public key
+- `REPLIT_DEV_DOMAIN`: Auto-set by Replit for development
+- `EXPO_PUBLIC_DOMAIN`: Set to server domain for API calls
+
+### Development Tools
+- **Build**: Expo CLI for mobile, esbuild for server bundling
+- **Type Checking**: TypeScript with strict mode
+- **Linting**: ESLint with Expo config and Prettier integration
+- **Database Commands**: `npm run db:push` to sync schema with database
