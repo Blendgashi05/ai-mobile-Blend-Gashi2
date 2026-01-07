@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   supabase,
+  isSupabaseConfigured,
   GroceryItem,
   CreateGroceryItem,
   UpdateGroceryItem,
@@ -15,7 +16,7 @@ export function useGroceryItems() {
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchItems = useCallback(async () => {
-    if (!user) {
+    if (!user || !isSupabaseConfigured || !supabase) {
       setItems([]);
       setLoading(false);
       return;
@@ -52,6 +53,7 @@ export function useGroceryItems() {
   const createItem = useCallback(
     async (item: CreateGroceryItem) => {
       if (!user) throw new Error("Not authenticated");
+      if (!supabase) throw new Error("Supabase not configured");
 
       const newItem: Partial<GroceryItem> = {
         ...item,
@@ -95,6 +97,7 @@ export function useGroceryItems() {
 
   const updateItem = useCallback(
     async (id: string, updates: UpdateGroceryItem) => {
+      if (!supabase) throw new Error("Supabase not configured");
       const originalItems = [...items];
 
       setItems((prev) =>
@@ -137,6 +140,7 @@ export function useGroceryItems() {
 
   const deleteItem = useCallback(
     async (id: string) => {
+      if (!supabase) throw new Error("Supabase not configured");
       const originalItems = [...items];
 
       setItems((prev) => prev.filter((item) => item.id !== id));
