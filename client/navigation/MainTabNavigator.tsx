@@ -9,6 +9,7 @@ import { Platform, StyleSheet } from "react-native";
 
 import HomeStackNavigator from "@/navigation/HomeStackNavigator";
 import GroceryStackNavigator from "@/navigation/GroceryStackNavigator";
+import AIStackNavigator from "@/navigation/AIStackNavigator";
 import ProfileStackNavigator from "@/navigation/ProfileStackNavigator";
 import { FloatingActionButton } from "@/components/FloatingActionButton";
 import { useTheme } from "@/hooks/useTheme";
@@ -17,6 +18,7 @@ import { RootStackParamList } from "@/navigation/RootStackNavigator";
 export type MainTabParamList = {
   HomeTab: undefined;
   GroceryTab: undefined;
+  AITab: undefined;
   ProfileTab: undefined;
 };
 
@@ -80,6 +82,16 @@ export default function MainTabNavigator() {
             title: "My List",
             tabBarIcon: ({ color, size }) => (
               <Feather name="shopping-bag" size={size} color={color} />
+            ),
+          }}
+        />
+        <Tab.Screen
+          name="AITab"
+          component={AIStackNavigator}
+          options={{
+            title: "AI",
+            tabBarIcon: ({ color, size }) => (
+              <Feather name="cpu" size={size} color={color} />
             ),
           }}
         />

@@ -14,7 +14,7 @@ Preferred communication style: Simple, everyday language.
 - **Framework**: React Native with Expo SDK 54, targeting iOS, Android, and web platforms
 - **Navigation**: React Navigation v7 with a nested navigator pattern:
   - Root Stack Navigator (handles modals like GroceryItemModal)
-  - Main Tab Navigator (bottom tabs: Home, Grocery, Profile)
+  - Main Tab Navigator (bottom tabs: Home, Grocery, AI, Profile)
   - Individual Stack Navigators per tab for screen hierarchy
 - **State Management**: TanStack React Query for server state, React hooks for local state
 - **Styling**: StyleSheet-based with a centralized theme system (`client/constants/theme.ts`) supporting light/dark modes
@@ -26,6 +26,7 @@ Preferred communication style: Simple, everyday language.
 - **Server Entry**: `server/index.ts` with CORS handling for Replit domains
 - **API Pattern**: RESTful routes prefixed with `/api` (registered in `server/routes.ts`)
 - **Storage Layer**: Abstracted storage interface (`server/storage.ts`) with in-memory implementation (can be extended to use database)
+- **AI Integration**: Replit AI Integrations with OpenAI for grocery insights and chat (`/api/grocery-insights`, `/api/grocery-chat`)
 
 ### Data Storage
 - **Primary Database**: PostgreSQL via Supabase
@@ -58,6 +59,8 @@ Preferred communication style: Simple, everyday language.
 - `SUPABASE_ANON_KEY`: Supabase anonymous/public key
 - `REPLIT_DEV_DOMAIN`: Auto-set by Replit for development
 - `EXPO_PUBLIC_DOMAIN`: Set to server domain for API calls
+- `AI_INTEGRATIONS_OPENAI_API_KEY`: Auto-configured by Replit AI Integrations
+- `AI_INTEGRATIONS_OPENAI_BASE_URL`: Auto-configured by Replit AI Integrations
 
 ### Development Tools
 - **Build**: Expo CLI for mobile, esbuild for server bundling
