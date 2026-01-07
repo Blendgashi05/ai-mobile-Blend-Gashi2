@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import {
   View,
   StyleSheet,
@@ -6,6 +6,7 @@ import {
   Pressable,
   Alert,
   Platform,
+  ActivityIndicator,
 } from "react-native";
 import * as Location from "expo-location";
 import * as Linking from "expo-linking";
@@ -15,29 +16,6 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-
-let MapView: React.ComponentType<any> | null = null;
-let Marker: React.ComponentType<any> | null = null;
-let PROVIDER_GOOGLE: any = undefined;
-
-if (Platform.OS !== "web") {
-  try {
-    const Maps = require("react-native-maps");
-    MapView = Maps.default;
-    Marker = Maps.Marker;
-    PROVIDER_GOOGLE = Maps.PROVIDER_GOOGLE;
-  } catch (e) {
-  }
-}
-
-type MapPressEvent = {
-  nativeEvent: {
-    coordinate: {
-      latitude: number;
-      longitude: number;
-    };
-  };
-};
 
 interface LocationData {
   store_name: string | null;
@@ -50,15 +28,58 @@ interface LocationPickerProps {
   onChange: (location: LocationData) => void;
 }
 
+function WebFallback({ theme }: { theme: any }) {
+  return (
+    <View style={[styles.webFallback, { backgroundColor: theme.backgroundSecondary }]}>
+      <Feather name="map-pin" size={24} color={theme.textSecondary} />
+      <ThemedText style={[styles.webFallbackText, { color: theme.textSecondary }]}>
+        Map feature is available in the Expo Go app on your phone
+      </ThemedText>
+    </View>
+  );
+}
+
+function MapLoading({ theme }: { theme: any }) {
+  return (
+    <View style={[styles.mapFallback, { backgroundColor: theme.backgroundSecondary }]}>
+      <ActivityIndicator size="large" color={theme.primary} />
+      <ThemedText style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
+        Loading map...
+      </ThemedText>
+    </View>
+  );
+}
+
 export function LocationPicker({ value, onChange }: LocationPickerProps) {
   const { theme, isDark } = useTheme();
   const [permission, setPermission] = useState<Location.PermissionStatus | null>(null);
   const [loading, setLoading] = useState(false);
   const [expanded, setExpanded] = useState(!!value.latitude);
+  const [MapComponents, setMapComponents] = useState<{
+    MapView: React.ComponentType<any>;
+    Marker: React.ComponentType<any>;
+    PROVIDER_GOOGLE: any;
+  } | null>(null);
 
   useEffect(() => {
     checkPermission();
+    if (Platform.OS !== "web") {
+      loadMapComponents();
+    }
   }, []);
+
+  const loadMapComponents = async () => {
+    try {
+      const Maps = await import("react-native-maps");
+      setMapComponents({
+        MapView: Maps.default,
+        Marker: Maps.Marker,
+        PROVIDER_GOOGLE: Maps.PROVIDER_GOOGLE,
+      });
+    } catch (e) {
+      console.error("Failed to load maps:", e);
+    }
+  };
 
   const checkPermission = async () => {
     const { status } = await Location.getForegroundPermissionsAsync();
@@ -121,7 +142,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
     }
   };
 
-  const handleMapPress = (event: MapPressEvent) => {
+  const handleMapPress = (event: any) => {
     const { latitude, longitude } = event.nativeEvent.coordinate;
     onChange({
       ...value,
@@ -145,14 +166,27 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
 
   if (Platform.OS === "web") {
     return (
-      <View style={[styles.webFallback, { backgroundColor: theme.backgroundSecondary }]}>
-        <Feather name="map-pin" size={24} color={theme.textSecondary} />
-        <ThemedText style={[styles.webFallbackText, { color: theme.textSecondary }]}>
-          Map feature is available in the Expo Go app on your phone
-        </ThemedText>
+      <View style={styles.container}>
+        <TextInput
+          style={[
+            styles.storeInput,
+            {
+              backgroundColor: theme.backgroundDefault,
+              color: theme.text,
+              borderColor: theme.border,
+            },
+          ]}
+          value={value.store_name || ""}
+          onChangeText={(text) => onChange({ ...value, store_name: text || null })}
+          placeholder="Store name (optional)"
+          placeholderTextColor={theme.textSecondary}
+        />
+        <WebFallback theme={theme} />
       </View>
     );
   }
+
+  const { MapView, Marker, PROVIDER_GOOGLE } = MapComponents || {};
 
   return (
     <View style={styles.container}>
@@ -254,12 +288,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
                 ) : null}
               </MapView>
             ) : (
-              <View style={[styles.mapFallback, { backgroundColor: theme.backgroundSecondary }]}>
-                <Feather name="map" size={32} color={theme.textSecondary} />
-                <ThemedText style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
-                  Map not available
-                </ThemedText>
-              </View>
+              <MapLoading theme={theme} />
             )}
           </View>
 

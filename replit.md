@@ -74,6 +74,10 @@ Preferred communication style: Simple, everyday language.
 - **Implementation**: `client/hooks/useNotifications.ts` using expo-notifications
 - **Trigger**: Notifications sent when items are marked as purchased
 - **Permission Handling**: Graceful permission requests with fallback to Settings
+- **Daily Reminders**: Scheduled notifications at user-configurable time (stored in AsyncStorage)
+  - Toggle on/off in Profile > Preferences > Daily Shopping Reminder
+  - Custom time picker with hour, minute, and AM/PM selection
+  - Uses `Notifications.SchedulableTriggerInputTypes.DAILY` for recurring schedule
 
 #### Location Tracking
 - **Component**: `client/components/LocationPicker.tsx` for selecting store locations

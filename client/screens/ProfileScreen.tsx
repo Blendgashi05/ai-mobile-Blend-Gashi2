@@ -8,6 +8,8 @@ import {
   ActivityIndicator,
   Platform,
   Linking,
+  Modal,
+  TouchableOpacity,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -17,6 +19,7 @@ import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Image } from "expo-image";
+import { BlurView } from "expo-blur";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -25,7 +28,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/hooks/useAuth";
 import { useProfile } from "@/hooks/useProfile";
 import { useGroceryItems } from "@/hooks/useGroceryItems";
-import { useNotifications } from "@/hooks/useNotifications";
+import { useNotifications, ReminderTime } from "@/hooks/useNotifications";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
 interface MenuItemProps {
@@ -97,6 +100,145 @@ function MenuDivider() {
   return <View style={[styles.divider, { backgroundColor: theme.border }]} />;
 }
 
+const HOURS = Array.from({ length: 12 }, (_, i) => i + 1);
+const MINUTES = [0, 15, 30, 45];
+
+interface TimePickerModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onConfirm: (time: ReminderTime) => void;
+  initialTime?: ReminderTime;
+}
+
+function TimePickerModal({ visible, onClose, onConfirm, initialTime }: TimePickerModalProps) {
+  const { theme, isDark } = useTheme();
+  const [selectedHour, setSelectedHour] = useState(initialTime?.hour ? (initialTime.hour % 12 || 12) : 9);
+  const [selectedMinute, setSelectedMinute] = useState(initialTime?.minute || 0);
+  const [isPM, setIsPM] = useState(initialTime?.hour ? initialTime.hour >= 12 : false);
+
+  const handleConfirm = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    let hour24 = selectedHour;
+    if (isPM && selectedHour !== 12) {
+      hour24 = selectedHour + 12;
+    } else if (!isPM && selectedHour === 12) {
+      hour24 = 0;
+    }
+    onConfirm({ hour: hour24, minute: selectedMinute });
+  };
+
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+      <Pressable style={styles.modalOverlay} onPress={onClose}>
+        <BlurView intensity={isDark ? 40 : 60} tint={isDark ? "dark" : "light"} style={styles.blurContainer}>
+          <Pressable style={[styles.timePickerContainer, { backgroundColor: theme.backgroundDefault }]} onPress={(e) => e.stopPropagation()}>
+            <ThemedText type="h4" style={styles.timePickerTitle}>Set Daily Reminder</ThemedText>
+            <ThemedText style={[styles.timePickerSubtitle, { color: theme.textSecondary }]}>
+              Choose when to be reminded to shop
+            </ThemedText>
+
+            <View style={styles.timeSelectors}>
+              <View style={styles.selectorColumn}>
+                <ThemedText style={[styles.selectorLabel, { color: theme.textSecondary }]}>Hour</ThemedText>
+                <View style={[styles.selectorBox, { backgroundColor: theme.backgroundSecondary }]}>
+                  {HOURS.map((hour) => (
+                    <TouchableOpacity
+                      key={hour}
+                      style={[
+                        styles.selectorOption,
+                        selectedHour === hour && { backgroundColor: theme.primary },
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedHour(hour);
+                      }}
+                    >
+                      <ThemedText style={[
+                        styles.selectorText,
+                        selectedHour === hour && { color: "#FFFFFF", fontWeight: "600" },
+                      ]}>
+                        {hour}
+                      </ThemedText>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.selectorColumn}>
+                <ThemedText style={[styles.selectorLabel, { color: theme.textSecondary }]}>Minute</ThemedText>
+                <View style={[styles.selectorBox, { backgroundColor: theme.backgroundSecondary }]}>
+                  {MINUTES.map((minute) => (
+                    <TouchableOpacity
+                      key={minute}
+                      style={[
+                        styles.selectorOption,
+                        selectedMinute === minute && { backgroundColor: theme.primary },
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setSelectedMinute(minute);
+                      }}
+                    >
+                      <ThemedText style={[
+                        styles.selectorText,
+                        selectedMinute === minute && { color: "#FFFFFF", fontWeight: "600" },
+                      ]}>
+                        {minute.toString().padStart(2, "0")}
+                      </ThemedText>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+
+              <View style={styles.selectorColumn}>
+                <ThemedText style={[styles.selectorLabel, { color: theme.textSecondary }]}>Period</ThemedText>
+                <View style={[styles.selectorBox, { backgroundColor: theme.backgroundSecondary }]}>
+                  {["AM", "PM"].map((period) => (
+                    <TouchableOpacity
+                      key={period}
+                      style={[
+                        styles.selectorOption,
+                        styles.periodOption,
+                        (period === "PM" ? isPM : !isPM) && { backgroundColor: theme.primary },
+                      ]}
+                      onPress={() => {
+                        Haptics.selectionAsync();
+                        setIsPM(period === "PM");
+                      }}
+                    >
+                      <ThemedText style={[
+                        styles.selectorText,
+                        (period === "PM" ? isPM : !isPM) && { color: "#FFFFFF", fontWeight: "600" },
+                      ]}>
+                        {period}
+                      </ThemedText>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.timePickerButtons}>
+              <TouchableOpacity
+                style={[styles.timePickerButton, { backgroundColor: theme.backgroundSecondary }]}
+                onPress={onClose}
+              >
+                <ThemedText style={{ fontWeight: "500" }}>Cancel</ThemedText>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.timePickerButton, { backgroundColor: theme.primary }]}
+                onPress={handleConfirm}
+              >
+                <ThemedText style={{ color: "#FFFFFF", fontWeight: "600" }}>Set Reminder</ThemedText>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </BlurView>
+      </Pressable>
+    </Modal>
+  );
+}
+
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -105,7 +247,17 @@ export default function ProfileScreen() {
   const { user, signOut } = useAuth();
   const { items } = useGroceryItems();
   const { profile, avatarUrl, uploading, uploadAvatar, removeAvatar } = useProfile();
-  const { isGranted: notificationsEnabled, requestPermission: requestNotificationPermission } = useNotifications();
+  const {
+    isGranted: notificationsEnabled,
+    requestPermission: requestNotificationPermission,
+    scheduleDailyReminder,
+    cancelDailyReminder,
+    reminderTime,
+    reminderEnabled,
+    formatReminderTime,
+  } = useNotifications();
+
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
 
   const totalItems = items.length;
   const purchasedItems = items.filter((i) => i.purchased).length;
@@ -308,6 +460,34 @@ export default function ProfileScreen() {
     }
   };
 
+  const handleDailyReminderPress = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setTimePickerVisible(true);
+  };
+
+  const handleReminderTimeConfirm = async (time: ReminderTime) => {
+    setTimePickerVisible(false);
+    const success = await scheduleDailyReminder(time);
+    if (success) {
+      Alert.alert(
+        "Reminder Set",
+        `You'll receive a daily shopping reminder at ${formatReminderTime(time)}.`
+      );
+    } else {
+      Alert.alert("Error", "Failed to set reminder. Please check notification permissions.");
+    }
+  };
+
+  const handleReminderToggle = async (value: boolean) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (value) {
+      setTimePickerVisible(true);
+    } else {
+      await cancelDailyReminder();
+      Alert.alert("Reminder Disabled", "Daily shopping reminders have been turned off.");
+    }
+  };
+
   const handleHelpSupport = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     Alert.alert(
@@ -439,6 +619,23 @@ export default function ProfileScreen() {
           />
           <MenuDivider />
           <MenuItem
+            icon="clock"
+            iconColor="#10B981"
+            iconBg="#D1FAE5"
+            title="Daily Shopping Reminder"
+            subtitle={reminderEnabled && reminderTime ? `Every day at ${formatReminderTime(reminderTime)}` : "Set a daily reminder time"}
+            onPress={handleDailyReminderPress}
+            rightElement={
+              <Switch
+                value={reminderEnabled}
+                onValueChange={handleReminderToggle}
+                trackColor={{ false: theme.backgroundSecondary, true: theme.primary }}
+                thumbColor="#FFFFFF"
+              />
+            }
+          />
+          <MenuDivider />
+          <MenuItem
             icon={isDark ? "moon" : "sun"}
             iconColor="#F59E0B"
             iconBg="#FEF3C7"
@@ -499,6 +696,13 @@ export default function ProfileScreen() {
       <ThemedText style={[styles.footerText, { color: theme.textSecondary }]}>
         Grocery List v1.0.0
       </ThemedText>
+
+      <TimePickerModal
+        visible={timePickerVisible}
+        onClose={() => setTimePickerVisible(false)}
+        onConfirm={handleReminderTimeConfirm}
+        initialTime={reminderTime || undefined}
+      />
     </KeyboardAwareScrollViewCompat>
   );
 }
@@ -616,5 +820,80 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 12,
     marginTop: Spacing["2xl"],
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  blurContainer: {
+    flex: 1,
+    width: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  timePickerContainer: {
+    width: "90%",
+    maxWidth: 360,
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.xl,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.15,
+    shadowRadius: 16,
+    elevation: 8,
+  },
+  timePickerTitle: {
+    textAlign: "center",
+    marginBottom: Spacing.xs,
+  },
+  timePickerSubtitle: {
+    textAlign: "center",
+    fontSize: 14,
+    marginBottom: Spacing.xl,
+  },
+  timeSelectors: {
+    flexDirection: "row",
+    gap: Spacing.md,
+    marginBottom: Spacing.xl,
+  },
+  selectorColumn: {
+    flex: 1,
+  },
+  selectorLabel: {
+    fontSize: 12,
+    fontWeight: "600",
+    textAlign: "center",
+    marginBottom: Spacing.sm,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  selectorBox: {
+    borderRadius: BorderRadius.md,
+    padding: Spacing.xs,
+    gap: 4,
+  },
+  selectorOption: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.xs,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+  },
+  periodOption: {
+    paddingVertical: Spacing.md,
+  },
+  selectorText: {
+    fontSize: 15,
+    fontWeight: "500",
+  },
+  timePickerButtons: {
+    flexDirection: "row",
+    gap: Spacing.md,
+  },
+  timePickerButton: {
+    flex: 1,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
+    alignItems: "center",
   },
 });
