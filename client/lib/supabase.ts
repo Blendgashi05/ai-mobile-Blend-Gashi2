@@ -54,6 +54,7 @@ export interface GroceryItem {
   store_name: string | null;
   latitude: number | null;
   longitude: number | null;
+  image_url: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -65,6 +66,7 @@ export interface CreateGroceryItem {
   store_name?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  image_url?: string | null;
 }
 
 export interface UpdateGroceryItem {
@@ -75,6 +77,7 @@ export interface UpdateGroceryItem {
   store_name?: string | null;
   latitude?: number | null;
   longitude?: number | null;
+  image_url?: string | null;
 }
 
 export const GROCERY_CATEGORIES: GroceryCategory[] = [
@@ -180,6 +183,75 @@ export async function deleteProfileImage(
     const { error } = await supabase.storage
       .from("profile-images")
       .remove([avatarPath]);
+
+    if (error) throw error;
+    return { error: null };
+  } catch (err) {
+    return { error: err instanceof Error ? err : new Error("Delete failed") };
+  }
+}
+
+export async function uploadGroceryImage(
+  userId: string,
+  uri: string
+): Promise<{ url: string; error: Error | null }> {
+  if (!supabase) {
+    return { url: "", error: new Error("Supabase not configured") };
+  }
+
+  try {
+    const fileExt = uri.split(".").pop()?.toLowerCase()?.split("?")[0] || "jpg";
+    const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
+    const filePath = `${userId}/${fileName}`;
+    const contentType = `image/${fileExt === "jpg" ? "jpeg" : fileExt}`;
+
+    const response = await fetch(uri);
+    const arrayBuffer = await response.arrayBuffer();
+    const uint8Array = new Uint8Array(arrayBuffer);
+
+    const { error } = await supabase.storage
+      .from("grocery-images")
+      .upload(filePath, uint8Array, {
+        contentType,
+        upsert: false,
+      });
+
+    if (error) {
+      console.error("Supabase storage error:", error);
+      throw error;
+    }
+
+    const { data: urlData } = supabase.storage
+      .from("grocery-images")
+      .getPublicUrl(filePath);
+
+    return { url: urlData.publicUrl, error: null };
+  } catch (err) {
+    console.error("Upload grocery image error:", err);
+    return {
+      url: "",
+      error: err instanceof Error ? err : new Error("Upload failed"),
+    };
+  }
+}
+
+export async function deleteGroceryImage(
+  imageUrl: string
+): Promise<{ error: Error | null }> {
+  if (!supabase || !imageUrl) {
+    return { error: new Error("Invalid URL or Supabase not configured") };
+  }
+
+  try {
+    const urlParts = imageUrl.split("/grocery-images/");
+    if (urlParts.length < 2) {
+      return { error: new Error("Invalid image URL format") };
+    }
+    const filePath = urlParts[1];
+
+    const { error } = await supabase.storage
+      .from("grocery-images")
+      .remove([filePath]);
 
     if (error) throw error;
     return { error: null };
