@@ -5,13 +5,18 @@ import {
   TextInput,
   Pressable,
   Alert,
-  ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useNavigation, useRoute, RouteProp } from "@react-navigation/native";
 import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+  FadeIn,
+} from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
@@ -19,24 +24,139 @@ import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollV
 import { useTheme } from "@/hooks/useTheme";
 import { useGroceryItems } from "@/hooks/useGroceryItems";
 import {
-  GroceryItem,
   GroceryCategory,
   GROCERY_CATEGORIES,
-  CATEGORY_COLORS,
 } from "@/lib/supabase";
-import { Spacing, BorderRadius } from "@/constants/theme";
+import { Spacing, BorderRadius, CategoryColors, CategoryIcons } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 
-type GroceryItemModalRouteProp = RouteProp<
-  RootStackParamList,
-  "GroceryItemModal"
->;
+type GroceryItemModalRouteProp = RouteProp<RootStackParamList, "GroceryItemModal">;
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+function QuantityStepper({
+  value,
+  onChange,
+  theme,
+}: {
+  value: number;
+  onChange: (v: number) => void;
+  theme: any;
+}) {
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  const handlePress = (delta: number) => {
+    const newValue = Math.max(1, value + delta);
+    if (newValue !== value) {
+      onChange(newValue);
+      scale.value = withSpring(1.1, { damping: 8 });
+      setTimeout(() => {
+        scale.value = withSpring(1, { damping: 8 });
+      }, 100);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+  };
+
+  return (
+    <View style={styles.quantityContainer}>
+      <Pressable
+        onPress={() => handlePress(-1)}
+        style={[styles.quantityButton, { backgroundColor: theme.backgroundSecondary }]}
+      >
+        <Feather name="minus" size={22} color={value <= 1 ? theme.textSecondary : theme.text} />
+      </Pressable>
+
+      <Animated.View
+        style={[
+          styles.quantityDisplay,
+          { backgroundColor: theme.backgroundDefault },
+          animatedStyle,
+        ]}
+      >
+        <ThemedText style={styles.quantityText}>{value}</ThemedText>
+      </Animated.View>
+
+      <Pressable
+        onPress={() => handlePress(1)}
+        style={[styles.quantityButton, { backgroundColor: theme.backgroundSecondary }]}
+      >
+        <Feather name="plus" size={22} color={theme.text} />
+      </Pressable>
+    </View>
+  );
+}
+
+function CategoryPicker({
+  value,
+  onChange,
+  theme,
+  isDark,
+}: {
+  value: GroceryCategory;
+  onChange: (cat: GroceryCategory) => void;
+  theme: any;
+  isDark: boolean;
+}) {
+  return (
+    <View style={styles.categoryGrid}>
+      {GROCERY_CATEGORIES.map((cat, index) => {
+        const isSelected = value === cat;
+        const catColor = CategoryColors[cat];
+        const bgColor = isDark ? catColor.dark : catColor.light;
+        const iconName = CategoryIcons[cat] || "grid";
+
+        return (
+          <AnimatedPressable
+            key={cat}
+            entering={FadeIn.duration(200).delay(index * 30)}
+            onPress={() => {
+              onChange(cat);
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+            }}
+            style={[
+              styles.categoryOption,
+              {
+                backgroundColor: bgColor,
+                borderColor: isSelected ? theme.primary : "transparent",
+                borderWidth: isSelected ? 2.5 : 0,
+              },
+            ]}
+          >
+            <Feather
+              name={iconName as keyof typeof Feather.glyphMap}
+              size={18}
+              color={isDark ? "#FFFFFF" : "#374151"}
+              style={styles.categoryIcon}
+            />
+            <ThemedText
+              style={[
+                styles.categoryOptionText,
+                { color: isDark ? "#FFFFFF" : "#374151" },
+                isSelected && styles.selectedCategoryText,
+              ]}
+            >
+              {cat}
+            </ThemedText>
+            {isSelected ? (
+              <View style={[styles.checkBadge, { backgroundColor: theme.primary }]}>
+                <Feather name="check" size={10} color="#FFFFFF" />
+              </View>
+            ) : null}
+          </AnimatedPressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export default function GroceryItemModalScreen() {
   const insets = useSafeAreaInsets();
-  const { theme } = useTheme();
-  const navigation =
-    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const { theme, isDark } = useTheme();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<GroceryItemModalRouteProp>();
 
   const { createItem, updateItem } = useGroceryItems();
@@ -49,6 +169,7 @@ export default function GroceryItemModalScreen() {
     existingItem?.category || "Other"
   );
   const [saving, setSaving] = useState(false);
+  const [hasChanges, setHasChanges] = useState(false);
 
   const nameInputRef = useRef<TextInput>(null);
 
@@ -58,9 +179,28 @@ export default function GroceryItemModalScreen() {
     }, 100);
   }, []);
 
+  useEffect(() => {
+    if (isEditing && existingItem) {
+      const changed =
+        name !== existingItem.name ||
+        quantity !== existingItem.quantity ||
+        category !== existingItem.category;
+      setHasChanges(changed);
+    } else {
+      setHasChanges(name.trim().length > 0);
+    }
+  }, [name, quantity, category, existingItem, isEditing]);
+
   const handleSave = async () => {
-    if (!name.trim()) {
-      Alert.alert("Error", "Please enter an item name");
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      Alert.alert("Missing Name", "Please enter a name for this item");
+      nameInputRef.current?.focus();
+      return;
+    }
+
+    if (trimmedName.length > 100) {
+      Alert.alert("Name Too Long", "Item name must be less than 100 characters");
       return;
     }
 
@@ -68,13 +208,13 @@ export default function GroceryItemModalScreen() {
     try {
       if (isEditing && existingItem) {
         await updateItem(existingItem.id, {
-          name: name.trim(),
+          name: trimmedName,
           quantity,
           category,
         });
       } else {
         await createItem({
-          name: name.trim(),
+          name: trimmedName,
           quantity,
           category,
         });
@@ -82,53 +222,52 @@ export default function GroceryItemModalScreen() {
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       navigation.goBack();
     } catch (err) {
-      Alert.alert("Error", "Failed to save item");
+      const message = err instanceof Error ? err.message : "Failed to save item";
+      Alert.alert("Error", message);
     } finally {
       setSaving(false);
     }
   };
 
   const handleCancel = () => {
-    navigation.goBack();
-  };
-
-  const incrementQuantity = () => {
-    setQuantity((q) => q + 1);
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-  };
-
-  const decrementQuantity = () => {
-    if (quantity > 1) {
-      setQuantity((q) => q - 1);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (hasChanges && !isEditing) {
+      Alert.alert(
+        "Discard Changes?",
+        "You have unsaved changes. Are you sure you want to discard them?",
+        [
+          { text: "Keep Editing", style: "cancel" },
+          { text: "Discard", style: "destructive", onPress: () => navigation.goBack() },
+        ]
+      );
+    } else {
+      navigation.goBack();
     }
   };
 
+  const canSave = name.trim().length > 0 && !saving;
+
   return (
-    <KeyboardAwareScrollViewCompat
-      style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
-      contentContainerStyle={{
-        paddingTop: Spacing.xl,
-        paddingBottom: insets.bottom + Spacing.xl,
-        paddingHorizontal: Spacing.lg,
-      }}
-    >
+    <View style={[styles.container, { backgroundColor: theme.backgroundRoot }]}>
+      <View style={[styles.dragIndicator, { backgroundColor: theme.textSecondary }]} />
+
       <View style={styles.header}>
-        <Pressable onPress={handleCancel} hitSlop={8}>
-          <ThemedText style={styles.cancelText}>Cancel</ThemedText>
+        <Pressable onPress={handleCancel} hitSlop={12} style={styles.headerButton}>
+          <Feather name="x" size={22} color={theme.textSecondary} />
         </Pressable>
         <ThemedText type="h4">
-          {isEditing ? "Edit Item" : "Add Item"}
+          {isEditing ? "Edit Item" : "New Item"}
         </ThemedText>
         <Pressable
           onPress={handleSave}
-          disabled={saving || !name.trim()}
-          hitSlop={8}
+          disabled={!canSave}
+          hitSlop={12}
+          style={styles.headerButton}
         >
           <ThemedText
             style={[
               styles.saveText,
-              (!name.trim() || saving) && styles.disabledText,
+              { color: theme.primary },
+              !canSave && styles.disabledText,
             ]}
           >
             {saving ? "Saving..." : "Save"}
@@ -136,137 +275,123 @@ export default function GroceryItemModalScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.form}>
-        <View style={styles.field}>
-          <ThemedText style={styles.label}>Item Name</ThemedText>
-          <TextInput
-            ref={nameInputRef}
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.backgroundDefault,
-                color: theme.text,
-              },
-            ]}
-            value={name}
-            onChangeText={setName}
-            placeholder="e.g., Apples"
-            placeholderTextColor="#9CA3AF"
-            returnKeyType="done"
-          />
-        </View>
-
-        <View style={styles.field}>
-          <ThemedText style={styles.label}>Quantity</ThemedText>
-          <View style={styles.quantityContainer}>
-            <Pressable
-              onPress={decrementQuantity}
+      <KeyboardAwareScrollViewCompat
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          paddingHorizontal: Spacing.lg,
+          paddingBottom: insets.bottom + Spacing.xl,
+        }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Animated.View entering={FadeIn.duration(300).delay(100)} style={styles.form}>
+          <View style={styles.field}>
+            <ThemedText style={[styles.label, { color: theme.textSecondary }]}>
+              Item Name
+            </ThemedText>
+            <TextInput
+              ref={nameInputRef}
               style={[
-                styles.quantityButton,
-                { backgroundColor: theme.backgroundDefault },
+                styles.input,
+                {
+                  backgroundColor: theme.backgroundDefault,
+                  color: theme.text,
+                  borderColor: theme.border,
+                },
               ]}
-            >
-              <Feather name="minus" size={20} color={theme.text} />
-            </Pressable>
-            <View
-              style={[
-                styles.quantityDisplay,
-                { backgroundColor: theme.backgroundDefault },
-              ]}
-            >
-              <ThemedText style={styles.quantityText}>{quantity}</ThemedText>
-            </View>
-            <Pressable
-              onPress={incrementQuantity}
-              style={[
-                styles.quantityButton,
-                { backgroundColor: theme.backgroundDefault },
-              ]}
-            >
-              <Feather name="plus" size={20} color={theme.text} />
-            </Pressable>
+              value={name}
+              onChangeText={setName}
+              placeholder="e.g., Organic Apples"
+              placeholderTextColor={theme.textSecondary}
+              returnKeyType="done"
+              maxLength={100}
+              autoCapitalize="words"
+            />
+            <ThemedText style={[styles.charCount, { color: theme.textSecondary }]}>
+              {name.length}/100
+            </ThemedText>
           </View>
-        </View>
 
-        <View style={styles.field}>
-          <ThemedText style={styles.label}>Category</ThemedText>
-          <View style={styles.categoryGrid}>
-            {GROCERY_CATEGORIES.map((cat) => (
-              <Pressable
-                key={cat}
-                onPress={() => {
-                  setCategory(cat);
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                }}
-                style={[
-                  styles.categoryOption,
-                  {
-                    backgroundColor: CATEGORY_COLORS[cat],
-                    borderColor:
-                      category === cat ? "#10B981" : "transparent",
-                    borderWidth: category === cat ? 2 : 0,
-                  },
-                ]}
-              >
-                <ThemedText
-                  style={[
-                    styles.categoryOptionText,
-                    category === cat && styles.selectedCategoryText,
-                  ]}
-                >
-                  {cat}
-                </ThemedText>
-              </Pressable>
-            ))}
+          <View style={styles.field}>
+            <ThemedText style={[styles.label, { color: theme.textSecondary }]}>
+              Quantity
+            </ThemedText>
+            <QuantityStepper value={quantity} onChange={setQuantity} theme={theme} />
           </View>
-        </View>
-      </View>
 
-      <Button onPress={handleSave} disabled={saving || !name.trim()}>
-        {isEditing ? "Update Item" : "Add Item"}
-      </Button>
-    </KeyboardAwareScrollViewCompat>
+          <View style={styles.field}>
+            <ThemedText style={[styles.label, { color: theme.textSecondary }]}>
+              Category
+            </ThemedText>
+            <CategoryPicker
+              value={category}
+              onChange={setCategory}
+              theme={theme}
+              isDark={isDark}
+            />
+          </View>
+        </Animated.View>
+
+        <Button onPress={handleSave} disabled={!canSave} style={styles.saveButton}>
+          {isEditing ? "Update Item" : "Add to List"}
+        </Button>
+      </KeyboardAwareScrollViewCompat>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  dragIndicator: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: "center",
+    marginTop: Spacing.sm,
+    opacity: 0.4,
+  },
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: Spacing["2xl"],
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.lg,
   },
-  cancelText: {
-    fontSize: 16,
-    color: "#6B7280",
+  headerButton: {
+    minWidth: 60,
   },
   saveText: {
     fontSize: 16,
     fontWeight: "600",
-    color: "#10B981",
+    textAlign: "right",
   },
   disabledText: {
-    opacity: 0.5,
+    opacity: 0.4,
   },
   form: {
-    gap: Spacing.xl,
-    marginBottom: Spacing["2xl"],
+    gap: Spacing["2xl"],
+    marginTop: Spacing.md,
   },
   field: {
     gap: Spacing.sm,
   },
   label: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "600",
     textTransform: "uppercase",
     letterSpacing: 0.5,
-    opacity: 0.7,
   },
   input: {
     height: Spacing.inputHeight,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: Spacing.lg,
-    fontSize: 16,
+    fontSize: 17,
+    borderWidth: 1,
+  },
+  charCount: {
+    fontSize: 12,
+    textAlign: "right",
   },
   quantityContainer: {
     flexDirection: "row",
@@ -274,22 +399,22 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
   },
   quantityButton: {
-    width: 48,
-    height: 48,
-    borderRadius: BorderRadius.sm,
+    width: 52,
+    height: 52,
+    borderRadius: BorderRadius.md,
     justifyContent: "center",
     alignItems: "center",
   },
   quantityDisplay: {
     flex: 1,
-    height: 48,
-    borderRadius: BorderRadius.sm,
+    height: 52,
+    borderRadius: BorderRadius.md,
     justifyContent: "center",
     alignItems: "center",
   },
   quantityText: {
-    fontSize: 20,
-    fontWeight: "600",
+    fontSize: 24,
+    fontWeight: "700",
   },
   categoryGrid: {
     flexDirection: "row",
@@ -297,16 +422,32 @@ const styles = StyleSheet.create({
     gap: Spacing.sm,
   },
   categoryOption: {
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    borderRadius: BorderRadius.sm,
+    borderRadius: BorderRadius.md,
+    minWidth: "30%",
+  },
+  categoryIcon: {
+    marginRight: Spacing.xs,
   },
   categoryOptionText: {
     fontSize: 14,
-    color: "#1F2937",
     fontWeight: "500",
   },
   selectedCategoryText: {
     fontWeight: "700",
+  },
+  checkBadge: {
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    justifyContent: "center",
+    alignItems: "center",
+    marginLeft: "auto",
+  },
+  saveButton: {
+    marginTop: Spacing["2xl"],
   },
 });

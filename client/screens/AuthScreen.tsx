@@ -5,10 +5,16 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Pressable,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import Animated, {
+  FadeInDown,
+  FadeInUp,
+} from "react-native-reanimated";
 
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
@@ -29,36 +35,52 @@ export default function AuthScreen() {
   const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = async () => {
-    if (!email.trim() || !password.trim()) {
-      Alert.alert("Error", "Please enter both email and password");
+    const trimmedEmail = email.trim().toLowerCase();
+    
+    if (!trimmedEmail || !password.trim()) {
+      Alert.alert("Missing Information", "Please enter both email and password");
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      Alert.alert("Invalid Email", "Please enter a valid email address");
       return;
     }
 
     if (password.length < 6) {
-      Alert.alert("Error", "Password must be at least 6 characters");
+      Alert.alert("Password Too Short", "Password must be at least 6 characters");
       return;
     }
 
     setLoading(true);
     try {
       if (isSignUp) {
-        await signUp(email.trim(), password);
+        await signUp(trimmedEmail, password);
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
         Alert.alert(
           "Account Created",
-          "Please check your email to verify your account before signing in."
+          "Please check your email to verify your account, then sign in.",
+          [{ text: "OK", onPress: () => setIsSignUp(false) }]
         );
-        setIsSignUp(false);
+        setPassword("");
       } else {
-        await signIn(email.trim(), password);
+        await signIn(trimmedEmail, password);
         await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "An error occurred";
       Alert.alert("Error", message);
+      await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
     } finally {
       setLoading(false);
     }
+  };
+
+  const toggleMode = () => {
+    setIsSignUp(!isSignUp);
+    setPassword("");
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
   };
 
   if (!isConfigured) {
@@ -68,21 +90,21 @@ export default function AuthScreen() {
           styles.container,
           {
             backgroundColor: theme.backgroundRoot,
-            paddingTop: insets.top + Spacing["3xl"],
+            paddingTop: insets.top + Spacing["4xl"],
             paddingBottom: insets.bottom + Spacing.xl,
           },
         ]}
       >
         <View style={styles.content}>
-          <View style={[styles.iconContainer, { backgroundColor: "#FEE2E2" }]}>
-            <Feather name="alert-circle" size={48} color="#EF4444" />
+          <View style={[styles.iconContainer, { backgroundColor: theme.errorLight }]}>
+            <Feather name="alert-circle" size={48} color={theme.error} />
           </View>
           <ThemedText type="h3" style={styles.title}>
             Setup Required
           </ThemedText>
-          <ThemedText style={styles.subtitle}>
-            Supabase credentials are not configured. Please add SUPABASE_URL and
-            SUPABASE_ANON_KEY to your environment variables.
+          <ThemedText style={[styles.subtitle, { color: theme.textSecondary }]}>
+            Supabase credentials are not configured. Please add EXPO_PUBLIC_SUPABASE_URL
+            and EXPO_PUBLIC_SUPABASE_ANON_KEY to your environment variables.
           </ThemedText>
         </View>
       </View>
@@ -94,91 +116,104 @@ export default function AuthScreen() {
       style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
       contentContainerStyle={{
         flexGrow: 1,
-        paddingTop: insets.top + Spacing["3xl"],
-        paddingBottom: insets.bottom + Spacing.xl,
-        paddingHorizontal: Spacing.lg,
+        paddingTop: insets.top + Spacing["4xl"],
+        paddingBottom: insets.bottom + Spacing["2xl"],
+        paddingHorizontal: Spacing.xl,
       }}
+      keyboardShouldPersistTaps="handled"
     >
       <View style={styles.content}>
-        <View style={[styles.iconContainer, { backgroundColor: "#D1FAE5" }]}>
-          <Feather name="shopping-cart" size={48} color="#10B981" />
-        </View>
+        <Animated.View
+          entering={FadeInDown.duration(600).delay(100)}
+          style={styles.headerSection}
+        >
+          <View style={[styles.iconContainer, { backgroundColor: theme.primaryLight }]}>
+            <Feather name="shopping-bag" size={48} color={theme.primary} />
+          </View>
 
-        <ThemedText type="h2" style={styles.title}>
-          Grocery List
-        </ThemedText>
-        <ThemedText style={styles.subtitle}>
-          {isSignUp
-            ? "Create an account to get started"
-            : "Sign in to access your grocery list"}
-        </ThemedText>
+          <ThemedText type="h2" style={styles.title}>
+            Grocery List
+          </ThemedText>
+          <ThemedText style={[styles.subtitle, { color: theme.textSecondary }]}>
+            {isSignUp
+              ? "Create an account to save your lists"
+              : "Sign in to access your grocery list"}
+          </ThemedText>
+        </Animated.View>
 
-        <View style={styles.form}>
+        <Animated.View
+          entering={FadeInUp.duration(600).delay(300)}
+          style={styles.form}
+        >
           <View style={styles.inputContainer}>
-            <Feather
-              name="mail"
-              size={20}
-              color="#9CA3AF"
-              style={styles.inputIcon}
-            />
+            <View style={[styles.inputIcon, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="mail" size={18} color={theme.textSecondary} />
+            </View>
             <TextInput
               style={[
                 styles.input,
                 {
                   backgroundColor: theme.backgroundDefault,
                   color: theme.text,
+                  borderColor: theme.border,
                 },
               ]}
               value={email}
               onChangeText={setEmail}
               placeholder="Email address"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.textSecondary}
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"
+              autoCorrect={false}
               returnKeyType="next"
             />
           </View>
 
           <View style={styles.inputContainer}>
-            <Feather
-              name="lock"
-              size={20}
-              color="#9CA3AF"
-              style={styles.inputIcon}
-            />
+            <View style={[styles.inputIcon, { backgroundColor: theme.backgroundSecondary }]}>
+              <Feather name="lock" size={18} color={theme.textSecondary} />
+            </View>
             <TextInput
               style={[
                 styles.input,
                 {
                   backgroundColor: theme.backgroundDefault,
                   color: theme.text,
-                  paddingRight: 48,
+                  borderColor: theme.border,
+                  paddingRight: 52,
                 },
               ]}
               value={password}
               onChangeText={setPassword}
               placeholder="Password"
-              placeholderTextColor="#9CA3AF"
+              placeholderTextColor={theme.textSecondary}
               secureTextEntry={!showPassword}
               autoCapitalize="none"
               autoComplete="password"
               returnKeyType="done"
               onSubmitEditing={handleSubmit}
             />
-            <View style={styles.passwordToggle}>
+            <Pressable
+              style={styles.passwordToggle}
+              onPress={() => {
+                setShowPassword(!showPassword);
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              }}
+              hitSlop={8}
+            >
               <Feather
                 name={showPassword ? "eye-off" : "eye"}
-                size={20}
-                color="#9CA3AF"
-                onPress={() => setShowPassword(!showPassword)}
+                size={18}
+                color={theme.textSecondary}
               />
-            </View>
+            </Pressable>
           </View>
 
           <Button
             onPress={handleSubmit}
             disabled={loading || !email.trim() || !password.trim()}
+            style={styles.submitButton}
           >
             {loading ? (
               <ActivityIndicator color="#FFFFFF" size="small" />
@@ -190,21 +225,32 @@ export default function AuthScreen() {
           </Button>
 
           <View style={styles.switchContainer}>
-            <ThemedText style={styles.switchText}>
+            <ThemedText style={[styles.switchText, { color: theme.textSecondary }]}>
               {isSignUp ? "Already have an account?" : "Don't have an account?"}
             </ThemedText>
-            <ThemedText
-              style={styles.switchLink}
-              onPress={() => {
-                setIsSignUp(!isSignUp);
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              }}
-            >
-              {isSignUp ? "Sign In" : "Sign Up"}
-            </ThemedText>
+            <Pressable onPress={toggleMode} hitSlop={8}>
+              <ThemedText style={[styles.switchLink, { color: theme.primary }]}>
+                {isSignUp ? "Sign In" : "Sign Up"}
+              </ThemedText>
+            </Pressable>
           </View>
-        </View>
+        </Animated.View>
       </View>
+
+      <Animated.View
+        entering={FadeInUp.duration(600).delay(500)}
+        style={styles.footer}
+      >
+        <ThemedText style={[styles.footerText, { color: theme.textSecondary }]}>
+          Your data is securely stored and synced
+        </ThemedText>
+        <View style={styles.securityBadge}>
+          <Feather name="shield" size={14} color={theme.primary} />
+          <ThemedText style={[styles.securityText, { color: theme.primary }]}>
+            Secure
+          </ThemedText>
+        </View>
+      </Animated.View>
     </KeyboardAwareScrollViewCompat>
   );
 }
@@ -217,8 +263,10 @@ const styles = StyleSheet.create({
   content: {
     flex: 1,
     justifyContent: "center",
+  },
+  headerSection: {
     alignItems: "center",
-    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing["3xl"],
   },
   iconContainer: {
     width: 100,
@@ -226,7 +274,7 @@ const styles = StyleSheet.create({
     borderRadius: 50,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: Spacing["2xl"],
+    marginBottom: Spacing.xl,
   },
   title: {
     textAlign: "center",
@@ -234,34 +282,46 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     textAlign: "center",
-    opacity: 0.7,
-    marginBottom: Spacing["3xl"],
+    fontSize: 15,
     paddingHorizontal: Spacing.lg,
+    lineHeight: 22,
   },
   form: {
-    width: "100%",
     gap: Spacing.lg,
   },
   inputContainer: {
     position: "relative",
+    flexDirection: "row",
+    alignItems: "center",
   },
   inputIcon: {
     position: "absolute",
-    left: Spacing.lg,
-    top: 14,
+    left: 0,
+    width: 48,
+    height: "100%",
+    borderTopLeftRadius: BorderRadius.sm,
+    borderBottomLeftRadius: BorderRadius.sm,
+    justifyContent: "center",
+    alignItems: "center",
     zIndex: 1,
   },
   input: {
+    flex: 1,
     height: Spacing.inputHeight,
     borderRadius: BorderRadius.sm,
     paddingHorizontal: Spacing.lg,
-    paddingLeft: 48,
+    paddingLeft: 56,
     fontSize: 16,
+    borderWidth: 1,
   },
   passwordToggle: {
     position: "absolute",
     right: Spacing.lg,
-    top: 14,
+    height: "100%",
+    justifyContent: "center",
+  },
+  submitButton: {
+    marginTop: Spacing.sm,
   },
   switchContainer: {
     flexDirection: "row",
@@ -271,10 +331,27 @@ const styles = StyleSheet.create({
     marginTop: Spacing.md,
   },
   switchText: {
-    opacity: 0.7,
+    fontSize: 14,
   },
   switchLink: {
-    color: "#10B981",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  footer: {
+    alignItems: "center",
+    paddingTop: Spacing.xl,
+  },
+  footerText: {
+    fontSize: 13,
+    marginBottom: Spacing.sm,
+  },
+  securityBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+  },
+  securityText: {
+    fontSize: 12,
     fontWeight: "600",
   },
 });
