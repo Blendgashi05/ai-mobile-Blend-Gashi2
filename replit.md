@@ -36,7 +36,7 @@ Preferred communication style: Simple, everyday language.
 
 ### Key Design Patterns
 - **Shared Schema**: Database types and schemas in `shared/` directory are used by both client and server
-- **Custom Hooks**: Business logic encapsulated in hooks (`useAuth`, `useGroceryItems`, `useTheme`)
+- **Custom Hooks**: Business logic encapsulated in hooks (`useAuth`, `useGroceryItems`, `useTheme`, `useNotifications`)
 - **Component Architecture**: Themed components (`ThemedText`, `ThemedView`, `Card`, `Button`) for consistent styling
 - **Error Handling**: ErrorBoundary component with fallback UI and dev-mode debugging
 
@@ -46,7 +46,7 @@ Preferred communication style: Simple, everyday language.
 - **Purpose**: Authentication and database storage for grocery items
 - **Configuration**: Environment variables `SUPABASE_URL` and `SUPABASE_ANON_KEY` loaded via `app.config.js`
 - **Client Setup**: `client/lib/supabase.ts` creates the Supabase client with AsyncStorage for session persistence
-- **Tables Used**: `grocery_items` with columns for id, user_id, name, quantity, category, purchased status, timestamps
+- **Tables Used**: `grocery_items` with columns for id, user_id, name, quantity, category, purchased status, store_name, latitude, longitude, timestamps
 
 ### Database
 - **Type**: PostgreSQL (connection via `DATABASE_URL` environment variable)
@@ -67,3 +67,24 @@ Preferred communication style: Simple, everyday language.
 - **Type Checking**: TypeScript with strict mode
 - **Linting**: ESLint with Expo config and Prettier integration
 - **Database Commands**: `npm run db:push` to sync schema with database
+
+### Features
+
+#### Push Notifications
+- **Implementation**: `client/hooks/useNotifications.ts` using expo-notifications
+- **Trigger**: Notifications sent when items are marked as purchased
+- **Permission Handling**: Graceful permission requests with fallback to Settings
+
+#### Location Tracking
+- **Component**: `client/components/LocationPicker.tsx` for selecting store locations
+- **Map Integration**: react-native-maps (native only, shows fallback on web)
+- **Location Service**: expo-location for getting current position
+- **Data Storage**: store_name, latitude, longitude saved to Supabase with each grocery item
+
+#### Database Migration Required
+To enable location features, run these SQL commands in Supabase SQL Editor:
+```sql
+ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS store_name TEXT;
+ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION;
+ALTER TABLE grocery_items ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION;
+```

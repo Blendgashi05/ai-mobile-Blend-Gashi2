@@ -9,13 +9,35 @@ import {
 } from "react-native";
 import * as Location from "expo-location";
 import * as Linking from "expo-linking";
-import MapView, { Marker, MapPressEvent, PROVIDER_GOOGLE } from "react-native-maps";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
+
+let MapView: React.ComponentType<any> | null = null;
+let Marker: React.ComponentType<any> | null = null;
+let PROVIDER_GOOGLE: any = undefined;
+
+if (Platform.OS !== "web") {
+  try {
+    const Maps = require("react-native-maps");
+    MapView = Maps.default;
+    Marker = Maps.Marker;
+    PROVIDER_GOOGLE = Maps.PROVIDER_GOOGLE;
+  } catch (e) {
+  }
+}
+
+type MapPressEvent = {
+  nativeEvent: {
+    coordinate: {
+      latitude: number;
+      longitude: number;
+    };
+  };
+};
 
 interface LocationData {
   store_name: string | null;
@@ -196,40 +218,49 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
           </View>
 
           <View style={[styles.mapContainer, { borderColor: theme.border }]}>
-            <MapView
-              style={styles.map}
-              provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
-              initialRegion={{
-                latitude: value.latitude || 37.78825,
-                longitude: value.longitude || -122.4324,
-                latitudeDelta: 0.01,
-                longitudeDelta: 0.01,
-              }}
-              region={
-                hasLocation
-                  ? {
+            {MapView ? (
+              <MapView
+                style={styles.map}
+                provider={Platform.OS === "android" ? PROVIDER_GOOGLE : undefined}
+                initialRegion={{
+                  latitude: value.latitude || 37.78825,
+                  longitude: value.longitude || -122.4324,
+                  latitudeDelta: 0.01,
+                  longitudeDelta: 0.01,
+                }}
+                region={
+                  hasLocation
+                    ? {
+                        latitude: value.latitude!,
+                        longitude: value.longitude!,
+                        latitudeDelta: 0.01,
+                        longitudeDelta: 0.01,
+                      }
+                    : undefined
+                }
+                onPress={handleMapPress}
+                showsUserLocation
+                showsMyLocationButton={false}
+                userInterfaceStyle={isDark ? "dark" : "light"}
+              >
+                {hasLocation && Marker ? (
+                  <Marker
+                    coordinate={{
                       latitude: value.latitude!,
                       longitude: value.longitude!,
-                      latitudeDelta: 0.01,
-                      longitudeDelta: 0.01,
-                    }
-                  : undefined
-              }
-              onPress={handleMapPress}
-              showsUserLocation
-              showsMyLocationButton={false}
-              userInterfaceStyle={isDark ? "dark" : "light"}
-            >
-              {hasLocation ? (
-                <Marker
-                  coordinate={{
-                    latitude: value.latitude!,
-                    longitude: value.longitude!,
-                  }}
-                  title={value.store_name || "Store Location"}
-                />
-              ) : null}
-            </MapView>
+                    }}
+                    title={value.store_name || "Store Location"}
+                  />
+                ) : null}
+              </MapView>
+            ) : (
+              <View style={[styles.mapFallback, { backgroundColor: theme.backgroundSecondary }]}>
+                <Feather name="map" size={32} color={theme.textSecondary} />
+                <ThemedText style={{ color: theme.textSecondary, marginTop: Spacing.sm }}>
+                  Map not available
+                </ThemedText>
+              </View>
+            )}
           </View>
 
           {hasLocation ? (
@@ -301,6 +332,11 @@ const styles = StyleSheet.create({
   },
   map: {
     flex: 1,
+  },
+  mapFallback: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
   },
   coordsText: {
     fontSize: 11,

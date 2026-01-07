@@ -403,7 +403,7 @@ export default function GroceryListScreen() {
       try {
         await togglePurchased(item.id);
         if (!item.purchased) {
-          sendPurchaseNotification(item.name, item.store_name);
+          await sendPurchaseNotification(item.name, item.store_name);
         }
       } catch (err) {
         Alert.alert("Error", "Failed to update item. Please try again.");
