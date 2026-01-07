@@ -89,6 +89,9 @@ export function GroceryItemsProvider({ children }: { children: ReactNode }) {
         quantity: item.quantity,
         category: item.category,
         purchased: false,
+        store_name: item.store_name ?? null,
+        latitude: item.latitude ?? null,
+        longitude: item.longitude ?? null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       };

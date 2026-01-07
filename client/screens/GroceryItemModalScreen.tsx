@@ -21,6 +21,7 @@ import Animated, {
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { LocationPicker } from "@/components/LocationPicker";
 import { useTheme } from "@/hooks/useTheme";
 import { useGroceryItems } from "@/hooks/useGroceryItems";
 import {
@@ -168,6 +169,11 @@ export default function GroceryItemModalScreen() {
   const [category, setCategory] = useState<GroceryCategory>(
     existingItem?.category || "Other"
   );
+  const [location, setLocation] = useState({
+    store_name: existingItem?.store_name ?? null,
+    latitude: existingItem?.latitude ?? null,
+    longitude: existingItem?.longitude ?? null,
+  });
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
 
@@ -184,12 +190,15 @@ export default function GroceryItemModalScreen() {
       const changed =
         name !== existingItem.name ||
         quantity !== existingItem.quantity ||
-        category !== existingItem.category;
+        category !== existingItem.category ||
+        location.store_name !== existingItem.store_name ||
+        location.latitude !== existingItem.latitude ||
+        location.longitude !== existingItem.longitude;
       setHasChanges(changed);
     } else {
       setHasChanges(name.trim().length > 0);
     }
-  }, [name, quantity, category, existingItem, isEditing]);
+  }, [name, quantity, category, location, existingItem, isEditing]);
 
   const handleSave = async () => {
     const trimmedName = name.trim();
@@ -211,12 +220,18 @@ export default function GroceryItemModalScreen() {
           name: trimmedName,
           quantity,
           category,
+          store_name: location.store_name,
+          latitude: location.latitude,
+          longitude: location.longitude,
         });
       } else {
         await createItem({
           name: trimmedName,
           quantity,
           category,
+          store_name: location.store_name,
+          latitude: location.latitude,
+          longitude: location.longitude,
         });
       }
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -327,6 +342,16 @@ export default function GroceryItemModalScreen() {
               onChange={setCategory}
               theme={theme}
               isDark={isDark}
+            />
+          </View>
+
+          <View style={styles.field}>
+            <ThemedText style={[styles.label, { color: theme.textSecondary }]}>
+              Store Location
+            </ThemedText>
+            <LocationPicker
+              value={location}
+              onChange={setLocation}
             />
           </View>
         </Animated.View>
