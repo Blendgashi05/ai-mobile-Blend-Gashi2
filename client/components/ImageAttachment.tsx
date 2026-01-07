@@ -6,6 +6,7 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  Linking,
 } from "react-native";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -29,6 +30,14 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
   const { user } = useAuth();
   const [uploading, setUploading] = useState(false);
 
+  const openSettings = async () => {
+    if (Platform.OS === "web") return;
+    try {
+      await Linking.openSettings();
+    } catch {
+    }
+  };
+
   const pickImage = async (useCamera: boolean) => {
     if (!user) {
       Alert.alert("Error", "Please sign in to attach images");
@@ -36,53 +45,90 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
     }
 
     try {
-      let result: ImagePicker.ImagePickerResult;
-
       if (useCamera) {
-        const { status } = await ImagePicker.requestCameraPermissionsAsync();
+        const { status, canAskAgain } = await ImagePicker.requestCameraPermissionsAsync();
         if (status !== "granted") {
-          Alert.alert(
-            "Permission Required",
-            "Camera access is needed to take photos. Please enable it in Settings."
-          );
+          if (!canAskAgain && Platform.OS !== "web") {
+            Alert.alert(
+              "Camera Permission Required",
+              "Please enable camera access in your device settings.",
+              [
+                { text: "Cancel", style: "cancel" },
+                { text: "Open Settings", onPress: openSettings },
+              ]
+            );
+          } else {
+            Alert.alert(
+              "Camera Permission Required",
+              "Camera access is needed to take photos."
+            );
+          }
           return;
         }
-        result = await ImagePicker.launchCameraAsync({
+
+        const result = await ImagePicker.launchCameraAsync({
           mediaTypes: ["images"],
           allowsEditing: true,
           aspect: [4, 3],
           quality: 0.7,
         });
+
+        if (!result.canceled && result.assets[0]) {
+          await handleUpload(result.assets[0].uri);
+        }
       } else {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        const { status, canAskAgain } = await ImagePicker.requestMediaLibraryPermissionsAsync();
         if (status !== "granted") {
-          Alert.alert(
-            "Permission Required",
-            "Photo library access is needed to select images. Please enable it in Settings."
-          );
+          if (!canAskAgain && Platform.OS !== "web") {
+            Alert.alert(
+              "Photo Library Permission Required",
+              "Please enable photo library access in your device settings.",
+              [
+                { text: "Cancel", style: "cancel" },
+                { text: "Open Settings", onPress: openSettings },
+              ]
+            );
+          } else {
+            Alert.alert(
+              "Photo Library Permission Required",
+              "Photo library access is needed to select images."
+            );
+          }
           return;
         }
-        result = await ImagePicker.launchImageLibraryAsync({
+
+        const result = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ["images"],
           allowsEditing: true,
           aspect: [4, 3],
           quality: 0.7,
         });
-      }
 
-      if (!result.canceled && result.assets[0]) {
-        setUploading(true);
-        const { url, error } = await uploadGroceryImage(user.id, result.assets[0].uri);
-        
-        if (error) {
-          throw error;
+        if (!result.canceled && result.assets[0]) {
+          await handleUpload(result.assets[0].uri);
         }
-
-        onChange(url);
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
     } catch (err) {
-      console.error("Image pick/upload error:", err);
+      console.error("Image pick error:", err);
+      Alert.alert("Error", "Could not access camera or photos. Please try again.");
+    }
+  };
+
+  const handleUpload = async (uri: string) => {
+    if (!user) return;
+    
+    setUploading(true);
+    try {
+      const { url, error } = await uploadGroceryImage(user.id, uri, value);
+      
+      if (error) {
+        throw error;
+      }
+
+      onChange(url);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    } catch (err) {
+      console.error("Image upload error:", err);
       Alert.alert("Upload Failed", "Could not upload the image. Please try again.");
     } finally {
       setUploading(false);
@@ -96,10 +142,6 @@ export function ImageAttachment({ value, onChange }: ImageAttachmentProps) {
         "What would you like to do?",
         [
           { text: "Cancel", style: "cancel" },
-          {
-            text: "View Full Image",
-            onPress: () => {},
-          },
           {
             text: "Replace Image",
             onPress: () => showPickerOptions(),

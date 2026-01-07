@@ -193,13 +193,18 @@ export async function deleteProfileImage(
 
 export async function uploadGroceryImage(
   userId: string,
-  uri: string
+  uri: string,
+  existingUrl?: string | null
 ): Promise<{ url: string; error: Error | null }> {
   if (!supabase) {
     return { url: "", error: new Error("Supabase not configured") };
   }
 
   try {
+    if (existingUrl) {
+      await deleteGroceryImage(existingUrl);
+    }
+
     const fileExt = uri.split(".").pop()?.toLowerCase()?.split("?")[0] || "jpg";
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(7)}.${fileExt}`;
     const filePath = `${userId}/${fileName}`;
@@ -239,23 +244,31 @@ export async function deleteGroceryImage(
   imageUrl: string
 ): Promise<{ error: Error | null }> {
   if (!supabase || !imageUrl) {
-    return { error: new Error("Invalid URL or Supabase not configured") };
+    return { error: null };
   }
 
   try {
     const urlParts = imageUrl.split("/grocery-images/");
     if (urlParts.length < 2) {
-      return { error: new Error("Invalid image URL format") };
+      return { error: null };
     }
-    const filePath = urlParts[1];
+    const rawPath = urlParts[1];
+    const filePath = decodeURIComponent(rawPath.split("?")[0]);
+
+    if (!filePath || !filePath.includes("/")) {
+      return { error: null };
+    }
 
     const { error } = await supabase.storage
       .from("grocery-images")
       .remove([filePath]);
 
-    if (error) throw error;
+    if (error) {
+      console.error("Delete grocery image error:", error);
+    }
     return { error: null };
   } catch (err) {
-    return { error: err instanceof Error ? err : new Error("Delete failed") };
+    console.error("Delete grocery image error:", err);
+    return { error: null };
   }
 }
