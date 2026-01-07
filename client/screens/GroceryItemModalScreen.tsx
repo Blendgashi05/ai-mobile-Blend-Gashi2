@@ -22,6 +22,7 @@ import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { LocationPicker } from "@/components/LocationPicker";
+import { ImageAttachment } from "@/components/ImageAttachment";
 import { useTheme } from "@/hooks/useTheme";
 import { useGroceryItems } from "@/hooks/useGroceryItems";
 import {
@@ -174,6 +175,7 @@ export default function GroceryItemModalScreen() {
     latitude: existingItem?.latitude ?? null,
     longitude: existingItem?.longitude ?? null,
   });
+  const [imageUrl, setImageUrl] = useState<string | null>(existingItem?.image_url ?? null);
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
 
@@ -193,12 +195,13 @@ export default function GroceryItemModalScreen() {
         category !== existingItem.category ||
         location.store_name !== existingItem.store_name ||
         location.latitude !== existingItem.latitude ||
-        location.longitude !== existingItem.longitude;
+        location.longitude !== existingItem.longitude ||
+        imageUrl !== existingItem.image_url;
       setHasChanges(changed);
     } else {
       setHasChanges(name.trim().length > 0);
     }
-  }, [name, quantity, category, location, existingItem, isEditing]);
+  }, [name, quantity, category, location, imageUrl, existingItem, isEditing]);
 
   const handleSave = async () => {
     const trimmedName = name.trim();
@@ -223,6 +226,7 @@ export default function GroceryItemModalScreen() {
           store_name: location.store_name,
           latitude: location.latitude,
           longitude: location.longitude,
+          image_url: imageUrl,
         });
       } else {
         await createItem({
@@ -232,6 +236,7 @@ export default function GroceryItemModalScreen() {
           store_name: location.store_name,
           latitude: location.latitude,
           longitude: location.longitude,
+          image_url: imageUrl,
         });
       }
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -352,6 +357,16 @@ export default function GroceryItemModalScreen() {
             <LocationPicker
               value={location}
               onChange={setLocation}
+            />
+          </View>
+
+          <View style={styles.field}>
+            <ThemedText style={[styles.label, { color: theme.textSecondary }]}>
+              Photo / Receipt
+            </ThemedText>
+            <ImageAttachment
+              value={imageUrl}
+              onChange={setImageUrl}
             />
           </View>
         </Animated.View>

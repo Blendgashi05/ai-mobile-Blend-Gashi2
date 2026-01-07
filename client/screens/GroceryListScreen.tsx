@@ -32,6 +32,8 @@ import {
 } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 
+import { Image } from "expo-image";
+
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useGroceryItems } from "@/hooks/useGroceryItems";
@@ -196,8 +198,22 @@ function GroceryItemCard({
                   {item.category}
                 </ThemedText>
               </View>
+              {item.image_url ? (
+                <View style={styles.imageBadge}>
+                  <Feather name="image" size={12} color={theme.primary} />
+                </View>
+              ) : null}
             </View>
           </View>
+
+          {item.image_url ? (
+            <Image
+              source={{ uri: item.image_url }}
+              style={styles.thumbnail}
+              contentFit="cover"
+              transition={150}
+            />
+          ) : null}
 
           <Feather name="chevron-right" size={18} color={theme.textSecondary} />
         </AnimatedPressable>
@@ -850,6 +866,15 @@ const styles = StyleSheet.create({
   categoryText: {
     fontSize: 11,
     fontWeight: "500",
+  },
+  imageBadge: {
+    marginLeft: "auto",
+  },
+  thumbnail: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.xs,
+    marginRight: Spacing.sm,
   },
   emptyState: {
     flex: 1,
