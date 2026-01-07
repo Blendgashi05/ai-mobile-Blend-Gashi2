@@ -35,6 +35,7 @@ import * as Haptics from "expo-haptics";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { useGroceryItems } from "@/hooks/useGroceryItems";
+import { useNotifications } from "@/hooks/useNotifications";
 import { GroceryItem, GroceryCategory, GROCERY_CATEGORIES } from "@/lib/supabase";
 import { Spacing, BorderRadius, CategoryColors, CategoryIcons } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
@@ -294,6 +295,8 @@ export default function GroceryListScreen() {
     deleteItem,
   } = useGroceryItems();
 
+  const { sendPurchaseNotification } = useNotifications();
+
   const filteredAndSortedItems = useMemo(() => {
     let result = [...items];
 
@@ -396,14 +399,17 @@ export default function GroceryListScreen() {
   );
 
   const handleToggle = useCallback(
-    async (id: string) => {
+    async (item: GroceryItem) => {
       try {
-        await togglePurchased(id);
+        await togglePurchased(item.id);
+        if (!item.purchased) {
+          sendPurchaseNotification(item.name, item.store_name);
+        }
       } catch (err) {
         Alert.alert("Error", "Failed to update item. Please try again.");
       }
     },
-    [togglePurchased]
+    [togglePurchased, sendPurchaseNotification]
   );
 
   const clearFilters = () => {
@@ -416,7 +422,7 @@ export default function GroceryListScreen() {
     ({ item }: { item: GroceryItem }) => (
       <GroceryItemCard
         item={item}
-        onToggle={() => handleToggle(item.id)}
+        onToggle={() => handleToggle(item)}
         onEdit={() => handleEdit(item)}
         onDelete={() => handleDelete(item.id)}
         isDark={isDark}
