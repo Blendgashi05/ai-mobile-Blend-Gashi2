@@ -89,3 +89,88 @@ export const CATEGORY_COLORS: Record<GroceryCategory, string> = {
   Beverages: "#E9D5FF",
   Other: "#F3F4F6",
 };
+
+export interface Profile {
+  id: string;
+  display_name: string | null;
+  avatar_path: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UpdateProfile {
+  display_name?: string | null;
+  avatar_path?: string | null;
+}
+
+export async function uploadProfileImage(
+  userId: string,
+  uri: string
+): Promise<{ path: string; error: Error | null }> {
+  if (!supabase) {
+    return { path: "", error: new Error("Supabase not configured") };
+  }
+
+  try {
+    const response = await fetch(uri);
+    const blob = await response.blob();
+
+    const fileExt = uri.split(".").pop()?.toLowerCase() || "jpg";
+    const fileName = `${Date.now()}.${fileExt}`;
+    const filePath = `${userId}/${fileName}`;
+
+    const contentType = blob.type || `image/${fileExt}`;
+
+    const { error } = await supabase.storage
+      .from("profile-images")
+      .upload(filePath, blob, {
+        contentType,
+        upsert: true,
+      });
+
+    if (error) throw error;
+
+    return { path: filePath, error: null };
+  } catch (err) {
+    return {
+      path: "",
+      error: err instanceof Error ? err : new Error("Upload failed"),
+    };
+  }
+}
+
+export async function getProfileImageUrl(
+  avatarPath: string
+): Promise<string | null> {
+  if (!supabase || !avatarPath) return null;
+
+  try {
+    const { data, error } = await supabase.storage
+      .from("profile-images")
+      .createSignedUrl(avatarPath, 3600);
+
+    if (error) throw error;
+    return data?.signedUrl || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteProfileImage(
+  avatarPath: string
+): Promise<{ error: Error | null }> {
+  if (!supabase || !avatarPath) {
+    return { error: new Error("Invalid path or Supabase not configured") };
+  }
+
+  try {
+    const { error } = await supabase.storage
+      .from("profile-images")
+      .remove([avatarPath]);
+
+    if (error) throw error;
+    return { error: null };
+  } catch (err) {
+    return { error: err instanceof Error ? err : new Error("Delete failed") };
+  }
+}

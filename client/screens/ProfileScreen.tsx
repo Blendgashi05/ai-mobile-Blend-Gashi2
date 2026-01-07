@@ -1,17 +1,28 @@
 import React, { useState } from "react";
-import { View, StyleSheet, Pressable, Alert, Switch } from "react-native";
+import {
+  View,
+  StyleSheet,
+  Pressable,
+  Alert,
+  Switch,
+  ActivityIndicator,
+  Platform,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
 import Animated, { FadeInDown } from "react-native-reanimated";
+import { Image } from "expo-image";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
 import { Card } from "@/components/Card";
 import { useTheme } from "@/hooks/useTheme";
 import { useAuth } from "@/hooks/useAuth";
+import { useProfile } from "@/hooks/useProfile";
 import { useGroceryItems } from "@/hooks/useGroceryItems";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
@@ -91,11 +102,102 @@ export default function ProfileScreen() {
   const { theme, isDark } = useTheme();
   const { user, signOut } = useAuth();
   const { items } = useGroceryItems();
+  const { profile, avatarUrl, uploading, uploadAvatar, removeAvatar } = useProfile();
 
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
 
   const totalItems = items.length;
   const purchasedItems = items.filter((i) => i.purchased).length;
+
+  const handleChangeAvatar = async () => {
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    if (Platform.OS === "web") {
+      Alert.alert(
+        "Not Available",
+        "Photo selection is not available on web. Please use Expo Go on your phone to upload a profile photo."
+      );
+      return;
+    }
+
+    Alert.alert("Change Profile Photo", "Choose how you'd like to update your photo", [
+      {
+        text: "Take Photo",
+        onPress: async () => {
+          const { status } = await ImagePicker.requestCameraPermissionsAsync();
+          if (status !== "granted") {
+            Alert.alert(
+              "Permission Required",
+              "Camera permission is needed to take a photo."
+            );
+            return;
+          }
+
+          const result = await ImagePicker.launchCameraAsync({
+            mediaTypes: ["images"],
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+          });
+
+          if (!result.canceled && result.assets[0]) {
+            try {
+              await uploadAvatar(result.assets[0].uri);
+              await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            } catch (err) {
+              Alert.alert("Upload Failed", "Failed to upload photo. Please try again.");
+            }
+          }
+        },
+      },
+      {
+        text: "Choose from Library",
+        onPress: async () => {
+          const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (status !== "granted") {
+            Alert.alert(
+              "Permission Required",
+              "Photo library permission is needed to select a photo."
+            );
+            return;
+          }
+
+          const result = await ImagePicker.launchImageLibraryAsync({
+            mediaTypes: ["images"],
+            allowsEditing: true,
+            aspect: [1, 1],
+            quality: 0.8,
+          });
+
+          if (!result.canceled && result.assets[0]) {
+            try {
+              await uploadAvatar(result.assets[0].uri);
+              await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+            } catch (err) {
+              Alert.alert("Upload Failed", "Failed to upload photo. Please try again.");
+            }
+          }
+        },
+      },
+      ...(profile?.avatar_path
+        ? [
+            {
+              text: "Remove Photo",
+              style: "destructive" as const,
+              onPress: async () => {
+                try {
+                  await removeAvatar();
+                  await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                } catch (err) {
+                  Alert.alert("Error", "Failed to remove photo. Please try again.");
+                }
+              },
+            },
+          ]
+        : []),
+      { text: "Cancel", style: "cancel" as const },
+    ]);
+  };
 
   const handleLogout = async () => {
     await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -198,11 +300,29 @@ export default function ProfileScreen() {
       scrollIndicatorInsets={{ bottom: insets.bottom }}
     >
       <Animated.View entering={FadeInDown.duration(400).delay(100)} style={styles.profileSection}>
-        <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
-          <ThemedText style={styles.avatarText}>{avatarLetter}</ThemedText>
-        </View>
+        <Pressable onPress={handleChangeAvatar} disabled={uploading} style={styles.avatarContainer}>
+          {avatarUrl ? (
+            <Image
+              source={{ uri: avatarUrl }}
+              style={styles.avatarImage}
+              contentFit="cover"
+              transition={200}
+            />
+          ) : (
+            <View style={[styles.avatar, { backgroundColor: theme.primary }]}>
+              <ThemedText style={styles.avatarText}>{avatarLetter}</ThemedText>
+            </View>
+          )}
+          <View style={[styles.editBadge, { backgroundColor: theme.backgroundDefault }]}>
+            {uploading ? (
+              <ActivityIndicator size="small" color={theme.primary} />
+            ) : (
+              <Feather name="camera" size={14} color={theme.primary} />
+            )}
+          </View>
+        </Pressable>
         <ThemedText type="h3" style={styles.username}>
-          {username}
+          {profile?.display_name || username}
         </ThemedText>
         <ThemedText style={[styles.email, { color: theme.textSecondary }]}>
           {user?.email || "No email"}
@@ -337,13 +457,36 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: Spacing["2xl"],
   },
+  avatarContainer: {
+    position: "relative",
+    marginBottom: Spacing.md,
+  },
   avatar: {
     width: 88,
     height: 88,
     borderRadius: 44,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: Spacing.md,
+  },
+  avatarImage: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+  },
+  editBadge: {
+    position: "absolute",
+    bottom: 0,
+    right: 0,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    justifyContent: "center",
+    alignItems: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.15,
+    shadowRadius: 4,
+    elevation: 3,
   },
   avatarText: {
     fontSize: 36,
